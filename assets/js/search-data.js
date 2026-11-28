@@ -436,6 +436,11 @@ ninja.data = [{
           description: "A collection of smaller STEM projects and experiences",
           section: "Projects",handler: () => {
               window.location.href = "/projects/5_project/";
+            },},{id: "projects-research-at-byu-with-hiyer",
+          title: 'Research at BYU with HIYER',
+          description: "Thermophysical measurements of fuel-cladding materials through the HIYER research program",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/research-at-byu-with-hiyer/";
             },},{id: "projects-webgl-reactor",
           title: 'WebGL Reactor',
           description: "A 2D WebGL heat simulation with a brush-based material editor.",
