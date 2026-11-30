@@ -188,3 +188,23 @@
     color: var(--global-hover-color);
   }
 }
+
+
+.language-switcher-toggle {
+  display: inline-flex;
+  align-items: center;
+}
+
+.language-flag {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+}
+
+.language-switcher .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
