@@ -2,7 +2,7 @@
 layout: page
 title: Research at BYU with HIYER
 description: Thermophysical measurements of fuel-cladding materials through the HIYER research program
-img: assets/img/past_projects/hiyer_week6_samples.jpg
+img: assets/img/past_projects/hiyer_week6_samples.webp
 importance: 3
 category: STEM
 ---
@@ -13,7 +13,7 @@ I’m working with Dr. Munro’s group on thermophysical measurements of fuel-cl
 
 <div class="row justify-content-sm-center">
     <div class="col-sm-4 mt-3 mt-md-0">
-        {% include figure.liquid path="assets/img/past_projects/hiyer_week6_samples.jpg" title="Samples used in fuel-cladding measurements" class="img-fluid rounded z-depth-1" %}
+        {% include figure.liquid path="assets/img/past_projects/hiyer_week6_samples.webp" title="Samples used in fuel-cladding measurements" class="img-fluid rounded z-depth-1" %}
         <div class="caption">
             Week 6: Samples after their graphite coating was removed for validation measurements.
         </div>
@@ -25,7 +25,7 @@ I’m working with Dr. Munro’s group on thermophysical measurements of fuel-cl
         </div>
     </div>
     <div class="col-sm-4 mt-3 mt-md-0">
-        {% include figure.liquid path="assets/img/past_projects/hiyer_week11_frequency.jpg" title="Stainless-steel thermal diffusivity frequency comparison" class="img-fluid rounded z-depth-1" %}
+        {% include figure.liquid path="assets/img/past_projects/hiyer_week11_frequency.webp" title="Stainless-steel thermal diffusivity frequency comparison" class="img-fluid rounded z-depth-1" %}
         <div class="caption">
             Week 11: Frequency-sweep results for stainless steel, compared with literature values to refine the method.
         </div>
