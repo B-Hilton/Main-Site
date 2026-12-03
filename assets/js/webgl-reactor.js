@@ -133,6 +133,7 @@
   const drawingControls = document.getElementById("webgl-reactor-drawing-controls");
   const simulationControls = document.getElementById("webgl-reactor-simulation-controls");
   const materialInput = document.getElementById("webgl-reactor-material");
+  const controlRodModeInput = document.getElementById("webgl-reactor-control-rod-mode");
   const exportGridButton = document.getElementById("webgl-reactor-export-grid");
   const importGridInput = document.getElementById("webgl-reactor-import-grid");
   const exampleDesignInput = document.getElementById("webgl-reactor-example-design");
@@ -164,6 +165,7 @@
     !drawingControls ||
     !simulationControls ||
     !materialInput ||
+    !controlRodModeInput ||
     !exportGridButton ||
     !importGridInput ||
     !exampleDesignInput ||
@@ -586,6 +588,13 @@ void main() {
   let gridSize = 200;
   let cellEdge = PLATE_SIZE / gridSize;
   materialIds = new Uint8Array(gridSize * gridSize);
+  const baseMaterialIds = new Uint8Array(gridSize * gridSize);
+  const controlRodMasks = Array.from({ length: 4 }, () => new Uint8Array(gridSize * gridSize));
+  const controlRodOffsetX = [0, 0, 0, 0];
+  const controlRodOffsetY = [0, 0, 0, 0];
+  const CONTROL_ROD_REPEAT_INTERVAL_MS = 200;
+  const CONTROL_ROD_DIRECTIONS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  const lastControlRodRepeatTime = { ArrowUp: -Infinity, ArrowDown: -Infinity };
   let stepSeconds = 0;
   let diffusionStep = 0;
   let phase = "drawing";
@@ -888,6 +897,38 @@ void main() {
         fissileCellIndices[fissileCellCount++] = index;
       }
     }
+  }
+
+  function rebuildEffectiveMaterialGrid() {
+    for (let y = 0; y < gridSize; y++) {
+      for (let x = 0; x < gridSize; x++) {
+        const index = y * gridSize + x;
+        let nextMaterialId = baseMaterialIds[index];
+        for (let maskIndex = 0; maskIndex < controlRodMasks.length; maskIndex++) {
+          const sourceX = x - controlRodOffsetX[maskIndex];
+          const sourceY = y - controlRodOffsetY[maskIndex];
+          if (sourceX < 0 || sourceX >= gridSize || sourceY < 0 || sourceY >= gridSize) continue;
+          const rodMaterialId = controlRodMasks[maskIndex][sourceY * gridSize + sourceX];
+          if (rodMaterialId !== 0) nextMaterialId = rodMaterialId;
+        }
+        if (materialIds[index] !== nextMaterialId) updateFissileCell(index, nextMaterialId);
+      }
+    }
+  }
+
+  function resetControlRodOffsets() {
+    controlRodOffsetX.fill(0);
+    controlRodOffsetY.fill(0);
+  }
+
+  function moveControlRods(direction) {
+    for (let maskIndex = 0; maskIndex < controlRodMasks.length; maskIndex++) {
+      controlRodOffsetX[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][0] * direction;
+      controlRodOffsetY[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][1] * direction;
+    }
+    rebuildEffectiveMaterialGrid();
+    uploadMaterialIds();
+    render();
   }
 
   function crossSectionAt(materialId, energyEv) {
@@ -1366,12 +1407,12 @@ void main() {
     brushValue.textContent = `${brushSize} × ${brushSize}`;
   }
 
-  function encodeGridText() {
+  function encodeMaterialGrid(grid) {
     const rows = [];
     for (let y = gridSize - 1; y >= 0; y--) {
       let row = "";
       for (let x = 0; x < gridSize; x++) {
-        const materialId = materialIds[y * gridSize + x];
+        const materialId = grid[y * gridSize + x];
         if (materialId > 15) {
           throw new Error(`Material ID ${materialId} cannot be encoded in one hexadecimal digit.`);
         }
@@ -1382,29 +1423,50 @@ void main() {
     return rows.join("\n") + "\n";
   }
 
+  function encodeGridText() {
+    return [baseMaterialIds, ...controlRodMasks].map(encodeMaterialGrid).join("");
+  }
+
   function parseGridText(text) {
     const normalized = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
     const rows = normalized.split(/\r\n|\n|\r/);
     if (rows[rows.length - 1] === "") rows.pop();
-    if (rows.length !== gridSize) {
-      throw new Error(`Expected ${gridSize} rows, found ${rows.length}.`);
+    const rowsPerGrid = gridSize;
+    const gridCount = rows.length / rowsPerGrid;
+    if (!Number.isInteger(gridCount) || (gridCount !== 1 && gridCount !== 5)) {
+      throw new Error(`Expected 1 base grid or 1 base grid plus 4 control-rod masks (${gridSize} or ${gridSize * 5} rows); found ${rows.length} rows.`);
     }
 
-    const importedIds = new Uint8Array(gridSize * gridSize);
-    for (let row = 0; row < gridSize; row++) {
+    const importedBase = new Uint8Array(gridSize * gridSize);
+    const importedMasks = Array.from({ length: 4 }, () => new Uint8Array(gridSize * gridSize));
+    for (let row = 0; row < rows.length; row++) {
       if (rows[row].length !== gridSize) {
         throw new Error(`Row ${row + 1} must contain exactly ${gridSize} characters.`);
       }
+      const gridNumber = Math.floor(row / rowsPerGrid);
+      const rowWithinGrid = row % rowsPerGrid;
+      const targetGrid = gridNumber === 0 ? importedBase : importedMasks[gridNumber - 1];
+      const y = gridSize - rowWithinGrid - 1;
       for (let x = 0; x < gridSize; x++) {
         const character = rows[row][x];
         if (!/^[0-9a-f]$/i.test(character)) {
           throw new Error(`Invalid material code "${character}" at row ${row + 1}, column ${x + 1}.`);
         }
-        const y = gridSize - row - 1;
-        importedIds[y * gridSize + x] = Number.parseInt(character, 16);
+        targetGrid[y * gridSize + x] = Number.parseInt(character, 16);
       }
     }
-    return importedIds;
+    return { baseMaterialIds: importedBase, controlRodMasks: importedMasks };
+  }
+
+  function applyImportedGrid(importedGrid) {
+    baseMaterialIds.set(importedGrid.baseMaterialIds);
+    for (let i = 0; i < controlRodMasks.length; i++) {
+      controlRodMasks[i].set(importedGrid.controlRodMasks[i]);
+    }
+    resetControlRodOffsets();
+    rebuildEffectiveMaterialGrid();
+    uploadMaterialIds();
+    render();
   }
 
   function exportGrid() {
@@ -1418,7 +1480,7 @@ void main() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    gridFileStatus.textContent = `Exported a ${gridSize} × ${gridSize} grid.`;
+    gridFileStatus.textContent = `Exported the base grid and four control-rod masks (${gridSize} × ${gridSize} each).`;
   }
 
   function uploadMaterialIds() {
@@ -1456,6 +1518,9 @@ void main() {
           Math.abs(targetY - lastPaintCellY)
         );
     const materialId = Number(materialInput.value);
+    const selectedRodMode = controlRodModeInput.value;
+    const rodModeIndex = ["moves-up", "moves-down", "moves-right", "moves-left"].indexOf(selectedRodMode);
+    const targetGrid = rodModeIndex < 0 ? baseMaterialIds : controlRodMasks[rodModeIndex];
     let changed = false;
 
     for (let step = 0; step <= steps; step++) {
@@ -1473,8 +1538,8 @@ void main() {
       for (let row = startY; row < endY; row++) {
         for (let column = startX; column < endX; column++) {
           const index = row * gridSize + column;
-          if (materialIds[index] !== materialId) {
-            updateFissileCell(index, materialId);
+          if (targetGrid[index] !== materialId) {
+            targetGrid[index] = materialId;
             changed = true;
           }
         }
@@ -1484,12 +1549,16 @@ void main() {
     lastPaintCellX = targetX;
     lastPaintCellY = targetY;
     if (changed) {
+      rebuildEffectiveMaterialGrid();
       uploadMaterialIds();
       render();
     }
   }
 
   function resetSimulation(startPlaying) {
+    resetControlRodOffsets();
+    rebuildEffectiveMaterialGrid();
+    uploadMaterialIds();
     playing = false;
     toggleButton.textContent = "Play";
     toggleButton.setAttribute("aria-pressed", "false");
@@ -1597,11 +1666,8 @@ void main() {
       if (phase !== "drawing") throw new Error("Return to drawing mode before loading an example.");
       const response = await fetch(exampleUrl);
       if (!response.ok) throw new Error("Example request failed (" + response.status + ").");
-      const importedIds = parseGridText(await response.text());
-      materialIds.set(importedIds);
-      rebuildFissileCellList();
-      uploadMaterialIds();
-      render();
+      const importedGrid = parseGridText(await response.text());
+      applyImportedGrid(importedGrid);
       gridFileStatus.textContent = "Loaded the " + exampleName + " example.";
       const defaultFlowDirection = exampleDesignInput.selectedOptions[0]?.dataset.flowDirection;
       if (defaultFlowDirection !== undefined) {
@@ -1619,11 +1685,8 @@ void main() {
     if (!file) return;
     try {
       if (phase !== "drawing") throw new Error("Return to drawing mode before importing a grid.");
-      const importedIds = parseGridText(await file.text());
-      materialIds.set(importedIds);
-      rebuildFissileCellList();
-      uploadMaterialIds();
-      render();
+      const importedGrid = parseGridText(await file.text());
+      applyImportedGrid(importedGrid);
       gridFileStatus.textContent = `Imported a ${gridSize} × ${gridSize} grid from ${file.name}.`;
     } catch (error) {
       gridFileStatus.textContent = `Import failed: ${error.message}`;
@@ -1636,17 +1699,27 @@ void main() {
   editButton.addEventListener("click", editDrawing);
   toggleButton.addEventListener("click", () => setPlaying(!playing));
   document.addEventListener("keydown", (event) => {
-    if (phase !== "simulating" || event.repeat || event.isComposing) return;
+    if (phase !== "simulating" || event.isComposing) return;
 
     const target = event.target;
     if (
       target instanceof HTMLElement &&
       (target.isContentEditable ||
-        /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))
+        /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
     ) {
       return;
     }
 
+    if (event.code === "ArrowUp" || event.code === "ArrowDown") {
+      event.preventDefault();
+      const lastRepeatTime = lastControlRodRepeatTime[event.code];
+      if (event.repeat && event.timeStamp - lastRepeatTime < CONTROL_ROD_REPEAT_INTERVAL_MS) return;
+      lastControlRodRepeatTime[event.code] = event.timeStamp;
+      moveControlRods(event.code === "ArrowUp" ? 1 : -1);
+      return;
+    }
+
+    if (event.repeat) return;
     if (event.code === "Space") {
       event.preventDefault();
       setPlaying(!playing);

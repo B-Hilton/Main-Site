@@ -65,6 +65,16 @@ permalink: /projects/webgl-reactor/
         <option value="12">Graphite</option>
       </select>
 
+      <label for="webgl-reactor-control-rod-mode"><strong>Control Rod Drawing</strong></label>
+      <select id="webgl-reactor-control-rod-mode" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
+        <option value="none">None (draw base material)</option>
+        <option value="moves-up">Moves up</option>
+        <option value="moves-down">Moves down</option>
+        <option value="moves-right">Moves right</option>
+        <option value="moves-left">Moves left</option>
+      </select>
+      <p style="margin: -0.4rem 0 0.75rem;">Directional modes paint movable masks; vacuum erases the selected layer.</p>
+
       <label for="webgl-reactor-example-design"><strong>Example Design</strong></label>
       <select id="webgl-reactor-example-design" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
         <option value="">Choose an example…</option>
@@ -98,6 +108,7 @@ permalink: /projects/webgl-reactor/
         aria-describedby="webgl-reactor-grid-file-status"
         style="display: block; width: 100%; margin: 0.35rem 0 0.5rem;"
       >
+      <p style="margin-top: 0.35rem;">TXT files store the base grid followed by four 200 × 200 masks in Up, Down, Right, Left order.</p>
       <p id="webgl-reactor-grid-file-status" role="status" aria-live="polite"></p>
       <button type="button" id="webgl-reactor-simulate">Simulate</button>
     </aside>
