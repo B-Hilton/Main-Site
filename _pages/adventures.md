@@ -5,6 +5,7 @@ title: Adventures
 description: A few photos from my travels.
 nav: false
 nav_order: 10
+translation_url: /mn/adventures/
 ---
 
 A few photos from my travels.

@@ -1,0 +1,114 @@
+cv:
+  name: Bryan Hilton
+  label: Оюутан
+  email: bryanghilton@gmail.com
+  location: Provo, UT
+  image: "bryan_pic.jpg"
+  summary: BYU-ийн механик инженерчлэлийн оюутан бөгөөд цөмийн болон сэргээгдэх эрчим хүчийг хослуулсан системд сонирхолтой.
+
+  social_networks:
+    - network: FaceBook
+      username: Bryan Hilton
+    - network: GitHub
+      username: b-hilton
+    - network: LinkedIn
+      username: Bryan Hilton
+
+  address:
+    street: 500N 267E Victoria Place II
+    city: Provo
+    region: Utah
+    postalCode: 84606
+    countryCode: US
+
+  sections:
+    Education:
+      - institution: Brigham Young University
+        location: Provo, Utah
+        url: https://www.byu.edu/
+        area: Механик инженерчлэл
+        studyType: BE
+        start_date: 2024
+        end_date: 2028
+        score: "3.81 голч дүн"
+        courses: "137 кредит судалж дуусгасан"
+        highlights:
+          - Олон багийн төслийг удирдсан
+          - Инженерийн гурван клуб болон олон сайн дурын үйл ажиллагаанд оролцсон
+
+    Experience:
+      - company: BYU TEMP Lab
+        position: Research Assistant
+        location: Provo, Utah
+        start_date: 2026
+        end_date: ---
+        summary: Цөмийн түлшний бүрээсний хэрэглээнд зориулсан SiC/SiC нийлмэл материалын дулааны шинжилгээ.
+        highlights:
+          - Их хэмжээний өгөгдөл цуглуулж, дүн шинжилгээ хийх
+          - Лазерын импульсээр дулаан нэвтрүүлэх чанарыг хэмжих
+
+      - company: BYU Physics Department
+        position: Вакуумын техникч
+        location: ESC at BYU
+        start_date: 2025
+        end_date: 2026
+        summary: Өндөр вакуумын систем, насос, хэмжүүр болон өндөр хүчдэлийн тэжээлийн блок зохион бүтээж, угсарч, засварласан. Багтаамжийн манометр болон бусад аналог электроникийг засварлаж, тохируулсан.
+        highlights:
+          - Өндөр вакуумын системийн зураг төсөл, засвар үйлчилгээ, ашиглалт
+          - Өндөр нарийвчлалтай аналог хэмжилт
+          - Өндөр хүчдэлийн систем
+
+    Volunteer:
+      - company: American Nuclear Society BYU student chapter
+        position: Үйл ажиллагаа хариуцсан зохицуулагч
+        location: Provo, Utah
+        start_date: April 2026
+        end_date: ---
+        summary: BYU-ийн ANS оюутны салбарын нийгмийн болон харилцаа холбооны арга хэмжээг төлөвлөж, зохион байгуулсан.
+        highlights:
+          - Python хэлээр Монте-Карлогийн нейтрон тээвэрлэлтийн симуляци бүтээх
+          - Дотоод, гадаадын мэргэжилтнүүдтэй холбоо тогтоох
+          - Олон нийтэд зориулсан үйл ажиллагаанд үүлэн камер болон физикийн бусад туршилт зохион бүтээх
+      - company: San Juan Regional Medical Center
+        position: Мэдээллийн хэсгийн туслах
+        location: Farmington, NM
+        start_date: 2017
+        end_date: 2019
+        summary: Мэдээллийн хэсэгт 100 гаруй цаг сайн дурын ажил хийсэн
+
+    Skills:
+      - name: Өндөр вакуумын систем
+        level: Advanced
+        icon: fa-solid
+        keywords: "Вакуумын системийн зураг төсөл, алдагдал шалгах, криоген систем, вакуум хэмжүүр тохируулах, насос засварлах"
+      - name: Өндөр хүчдэлийн систем
+        level: Advanced
+        icon: fa-solid
+        keywords: "Өндөр хүчдэлийн аюулгүй ажиллагаа, HV тэжээлийн блокийн зураг төсөл, тогтмол болон хувьсах өндөр хүчдэлийн систем"
+      - name: CAD ба симуляци
+        level: Intermediate
+        icon: fa-solid
+        keywords: "OnShape, SolidWorks, OpenMC, Захиалгат Монте-Карлогийн симуляци"
+      - name: Програмчлал
+        level: Advanced
+        icon: fa-solid
+        keywords: "Python, C/C++/C#, HTML, MATLAB, LaTeX"
+      - name: Микроконтроллер
+        level: Advanced
+        icon: fa-solid
+        keywords: "Arduino, Raspberry Pi, LIDAR, утасгүй холбоо, мэдрэгч, хөдөлгүүрийн удирдлага"
+      - name: Урлангийн ур чадвар
+        level: Advanced
+        icon: fa-solid
+        keywords: "Гар боловсруулалт, гагнуур, 3D хэвлэл, лазер зүсэлт, мод боловсруулах, нимгэн металл хэлбэржүүлэх"
+
+    Languages:
+      - name: Англи хэл
+        summary: "Төрөлх хэл"
+      - name: Монгол хэл
+        summary: "Чөлөөтэй ярьдаг"
+
+    Interests:
+      - name: Цөмийн болон сэргээгдэх эрчим хүч
+        icon: fa-solid fa-tag
+        keywords: "Сэргээгдэх эрчим хүч, цөмийн эрчим хүч, Цөмийн ба Сэргээгдэх эрчим хүчний нэгдсэн систем (INRES), Цөмийн-сэргээгдэх бичил сүлжээ (NRM), бага оврын модуль реактор (SMR), хайлмал давсны реактор (MSR), эрчим хүч хуримтлуулах"

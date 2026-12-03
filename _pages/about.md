@@ -24,6 +24,7 @@ latest_posts:
   enabled: false
   scrollable: true # adds a vertical scroll bar if there are more than 3 new posts items
   limit: 3 # leave blank to include all the blog posts
+translation_url: /mn/
 ---
 
 Welcome to my new website! (some of it still under construction)

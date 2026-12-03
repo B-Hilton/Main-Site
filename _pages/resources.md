@@ -5,6 +5,7 @@ title: resources
 description: useful things that I have come across
 nav: false
 nav_order: 1
+translation_url: /mn/resources/
 ---
 
 

@@ -5,6 +5,8 @@ description: A collection of smaller STEM projects and experiences
 img: assets/img/past_projects/rocketry_team_2021.jpg
 importance: 4
 category: STEM
+translation_url: /mn/projects/5_project/
+permalink: /projects/5_project/
 ---
 
 ## BYU Rocketry

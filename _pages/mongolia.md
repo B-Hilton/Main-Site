@@ -5,6 +5,7 @@ title: Mongolia
 description: From June 2022 to July 2024, I served as an English teacher and missionary for the Church of Jesus Christ of Latter-Day Saints. I struggle to find words to describe the joy and immense purpose and love I felt and still feel.
 nav: false
 nav_order: 9
+translation_url: /mn/mongolia/
 ---
 
 ## Pictures

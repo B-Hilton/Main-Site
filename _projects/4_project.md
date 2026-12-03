@@ -5,6 +5,8 @@ description: Surface wakefield acceleration for proton therapy
 img: /assets/img/past_projects/cover.jpg
 importance: 3
 category: STEM
+translation_url: /mn/projects/4_project/
+permalink: /projects/4_project/
 ---
 
 <p>

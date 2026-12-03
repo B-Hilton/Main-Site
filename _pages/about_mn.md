@@ -22,6 +22,7 @@ announcements:
 
 latest_posts:
   enabled: false
+translation_url: /
 ---
 
 Шинэ вэбсайтад тавтай морил! (зарим хэсгийг одоо ч боловсруулж байна.)

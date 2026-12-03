@@ -5,6 +5,8 @@ description: A 2D WebGL heat simulation with a brush-based material editor.
 img: assets/img/no_image.png
 importance: 5
 category: STEM
+translation_url: /mn/projects/webgl-reactor/
+permalink: /projects/webgl-reactor/
 ---
 
 <p>

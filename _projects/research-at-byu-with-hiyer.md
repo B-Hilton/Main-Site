@@ -5,6 +5,8 @@ description: Thermophysical measurements of fuel-cladding materials through the 
 img: assets/img/past_projects/hiyer_week6_samples.webp
 importance: 3
 category: STEM
+translation_url: /mn/projects/research-at-byu-with-hiyer/
+permalink: /projects/research-at-byu-with-hiyer/
 ---
 
 HIYER (High Impact BYU Experiential Research) is a new BYU pilot program that gives students a structured first experience in engineering research. The cohort shares weekly progress and takes part in six workshops during the semester, culminating in student poster presentations; the program's final semester is designed to end with internal publication of student research at BYU.

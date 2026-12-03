@@ -9,4 +9,5 @@ cv_format: rendercv # options: rendercv, jsonresume
 description: Here is my CV for all who are interested! You can view it as a PDF if you'd like!
 toc:
   sidebar: left
+translation_url: /mn/cv/
 ---

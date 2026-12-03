@@ -1,6 +1,8 @@
 ---
 layout: default
 ---
+{% assign cv_source = site.data.cv %}
+{% if page.lang == 'mn' %}{% assign cv_source = site.data.cv_mn %}{% endif %}
 {% comment %}
   Unified CV layout that handles both RenderCV (YAML) and JSONResume (JSON) formats
   - If page.cv_format is set, it determines which format to render:
@@ -49,16 +51,16 @@ layout: default
         {% assign render_jsonresume = true %}
       {% else %}
         {% comment %} Legacy behavior: RenderCV takes priority if both exist {% endcomment %}
-        {% if site.data.cv and site.data.cv.cv %}
+        {% if cv_source and cv_source.cv %}
           {% assign render_rendercv = true %}
         {% elsif site.data.resume %}
           {% assign render_jsonresume = true %}
         {% endif %}
       {% endif %}
 
-      {% if render_rendercv and site.data.cv and site.data.cv.cv %}
+      {% if render_rendercv and cv_source and cv_source.cv %}
         {% comment %} RenderCV format {% endcomment %}
-        {% assign cv = site.data.cv.cv %}
+        {% assign cv = cv_source.cv %}
 
         <!-- Header/Contact Information -->
         {% if cv.name or cv.label or cv.location or cv.email or cv.phone or cv.website %}

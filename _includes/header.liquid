@@ -3,7 +3,7 @@
   <nav id="navbar" class="navbar navbar-light navbar-expand-sm {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}" role="navigation">
     <div class="container">
       {% if page.permalink != '/' %}
-        <a class="navbar-brand title font-weight-lighter" href="{% if page.permalink == '/mn/' %}{{ '/mn/' | relative_url }}{% else %}{{ '/' | relative_url }}{% endif %}">
+        <a class="navbar-brand title font-weight-lighter" href="{% if page.lang == 'mn' %}{{ '/mn/' | relative_url }}{% else %}{{ '/' | relative_url }}{% endif %}">
           {% if site.title == 'blank' %}
             {% if site.first_name %}
               <span class="font-weight-bold">
@@ -45,11 +45,11 @@
           {% for page in site.pages %}
             {% if page.permalink == '/' %} {% assign about_title = page.title %} {% endif %}
           {% endfor %}
-          {% if page.permalink == '/mn/' %}{% assign about_title = 'Нүүр' %}{% endif %}
+          {% if page.lang == 'mn' %}{% assign about_title = 'Нүүр' %}{% endif %}
 
           <!-- About -->
           <li class="nav-item {% if page.permalink == '/' or page.permalink == '/mn/' %}active{% endif %}">
-            <a class="nav-link" href="{% if page.permalink == '/mn/' %}{{ '/mn/' | relative_url }}{% else %}{{ '/' | relative_url }}{% endif %}">
+            <a class="nav-link" href="{% if page.lang == 'mn' %}{{ '/mn/' | relative_url }}{% else %}{{ '/' | relative_url }}{% endif %}">
               {{- about_title }}
               {% if page.permalink == '/' or page.permalink == '/mn/' %}
                 <span class="sr-only">{% if page.permalink == '/mn/' %}(одоогийн){% else %}(current){% endif %}</span>
@@ -136,9 +136,15 @@
               </button>
             </li>
           {% endif %}
-          {% if page.permalink == '/' or page.permalink == '/mn/' %}
-            {% assign is_mongolian_home = false %}
-            {% if page.permalink == '/mn/' %}{% assign is_mongolian_home = true %}{% endif %}
+          {% if page.translation_url %}
+            {% assign is_mongolian_page = false %}
+            {% assign english_language_url = page.url %}
+            {% assign mongolian_language_url = page.translation_url %}
+            {% if page.lang == 'mn' %}
+              {% assign is_mongolian_page = true %}
+              {% assign english_language_url = page.translation_url %}
+              {% assign mongolian_language_url = page.url %}
+            {% endif %}
             <li class="nav-item dropdown language-switcher">
               <a
                 class="nav-link dropdown-toggle language-switcher-toggle"
@@ -148,21 +154,21 @@
                 data-toggle="dropdown"
                 aria-haspopup="true"
                 aria-expanded="false"
-                aria-label="{% if is_mongolian_home %}Хэлийг солих{% else %}Change language{% endif %}"
-                title="{% if is_mongolian_home %}Хэлийг солих{% else %}Change language{% endif %}"
+                aria-label="{% if is_mongolian_page %}Хэлийг солих{% else %}Change language{% endif %}"
+                title="{% if is_mongolian_page %}Хэлийг солих{% else %}Change language{% endif %}"
               >
-                {% if is_mongolian_home %}
+                {% if is_mongolian_page %}
                   <img class="language-flag" src="{{ '/assets/img/flags/mn.webp' | relative_url }}" alt="">
                 {% else %}
                   <img class="language-flag" src="{{ '/assets/img/flags/us.webp' | relative_url }}" alt="">
                 {% endif %}
               </a>
               <div class="dropdown-menu dropdown-menu-right" aria-labelledby="languageDropdown">
-                <a class="dropdown-item {% unless is_mongolian_home %}active{% endunless %}" href="{{ '/' | relative_url }}" hreflang="en" lang="en">
+                <a class="dropdown-item {% unless is_mongolian_page %}active{% endunless %}" href="{{ english_language_url | relative_url }}" hreflang="en" lang="en">
                   <img class="language-flag" src="{{ '/assets/img/flags/us.webp' | relative_url }}" alt="">
                   English
                 </a>
-                <a class="dropdown-item {% if is_mongolian_home %}active{% endif %}" href="{{ '/mn/' | relative_url }}" hreflang="mn" lang="mn">
+                <a class="dropdown-item {% if is_mongolian_page %}active{% endif %}" href="{{ mongolian_language_url | relative_url }}" hreflang="mn" lang="mn">
                   <img class="language-flag" src="{{ '/assets/img/flags/mn.webp' | relative_url }}" alt="">
                   Монгол
                 </a>
