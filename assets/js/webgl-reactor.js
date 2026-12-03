@@ -126,6 +126,7 @@
   const flowSpeedInput = document.getElementById("webgl-reactor-flow-speed");
   const flowSpeedValue = document.getElementById("webgl-reactor-flow-speed-value");
   const heatTransportInput = document.getElementById("webgl-reactor-heat-transport");
+  const crossSectionMultiplierInput = document.getElementById("webgl-reactor-cross-section-multiplier");
   const stepsPerFrameInput = document.getElementById("webgl-reactor-steps-per-frame");
   const stepsPerFrameValue = document.getElementById("webgl-reactor-steps-per-frame-value");
   const actualStepsPerFrame = document.getElementById("webgl-reactor-actual-steps-per-frame");
@@ -158,6 +159,7 @@
     !flowSpeedInput ||
     !flowSpeedValue ||
     !heatTransportInput ||
+    !crossSectionMultiplierInput ||
     !stepsPerFrameInput ||
     !stepsPerFrameValue ||
     !actualStepsPerFrame ||
@@ -582,6 +584,7 @@ void main() {
   let neutronSpawnRate = DEFAULT_NEUTRON_SPAWN_RATE;
   let neutronPhysicsStepCount = 0;
   let heatTransportMultiplier = 1;
+  let crossSectionMultiplier = 1;
   let powerToTemperatureScale = 0;
   let randomState = ((Math.random() * 0xffffffff) ^ Date.now()) >>> 0;
   if (randomState === 0) randomState = 1;
@@ -592,8 +595,11 @@ void main() {
   const controlRodMasks = Array.from({ length: 4 }, () => new Uint8Array(gridSize * gridSize));
   const controlRodOffsetX = [0, 0, 0, 0];
   const controlRodOffsetY = [0, 0, 0, 0];
+  const controlDrums = [];
+  const composedMaterialIds = new Uint8Array(gridSize * gridSize);
   const CONTROL_ROD_REPEAT_INTERVAL_MS = 200;
   const CONTROL_ROD_DIRECTIONS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  const DRUM_PATTERNS = {"4":[{"angle":0,"rows":[[0,1,2,0],[1,1,2,2],[1,1,2,2],[0,1,2,0]]},{"angle":30,"rows":[[0,2,2,0],[1,1,2,2],[1,1,2,2],[0,1,1,0]]},{"angle":60,"rows":[[0,2,2,0],[1,2,2,2],[1,1,1,2],[0,1,1,0]]},{"angle":90,"rows":[[0,2,2,0],[2,2,2,2],[1,1,1,1],[0,1,1,0]]},{"angle":120,"rows":[[0,2,2,0],[2,2,2,1],[2,1,1,1],[0,1,1,0]]},{"angle":150,"rows":[[0,2,2,0],[2,2,1,1],[2,2,1,1],[0,1,1,0]]},{"angle":180,"rows":[[0,2,1,0],[2,2,1,1],[2,2,1,1],[0,2,1,0]]},{"angle":210,"rows":[[0,1,1,0],[2,2,1,1],[2,2,1,1],[0,2,2,0]]},{"angle":240,"rows":[[0,1,1,0],[2,1,1,1],[2,2,2,1],[0,2,2,0]]},{"angle":270,"rows":[[0,1,1,0],[1,1,1,1],[2,2,2,2],[0,2,2,0]]},{"angle":300,"rows":[[0,1,1,0],[1,1,1,2],[1,2,2,2],[0,2,2,0]]},{"angle":330,"rows":[[0,1,1,0],[1,1,2,2],[1,1,2,2],[0,2,2,0]]}],"6":[{"angle":0,"rows":[[0,0,1,2,0,0],[0,1,1,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,2,2,0],[0,0,1,2,0,0]]},{"angle":15,"rows":[[0,0,2,2,0,0],[0,1,1,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,2,2,0],[0,0,1,1,0,0]]},{"angle":30,"rows":[[0,0,2,2,0,0],[0,1,2,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,1,2,0],[0,0,1,1,0,0]]},{"angle":45,"rows":[[0,0,2,2,0,0],[0,1,2,2,2,0],[1,1,2,2,2,2],[1,1,1,1,2,2],[0,1,1,1,2,0],[0,0,1,1,0,0]]},{"angle":60,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[1,1,2,2,2,2],[1,1,1,1,2,2],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":75,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[1,2,2,2,2,2],[1,1,1,1,1,2],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":90,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,2,2,2],[1,1,1,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":105,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,2,2,1],[2,1,1,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":120,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,2,1,1],[2,2,1,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":135,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":150,"rows":[[0,0,2,2,0,0],[0,2,2,2,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,1,1,1,0],[0,0,1,1,0,0]]},{"angle":165,"rows":[[0,0,2,2,0,0],[0,2,2,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,1,1,0],[0,0,1,1,0,0]]},{"angle":180,"rows":[[0,0,2,1,0,0],[0,2,2,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,1,1,0],[0,0,2,1,0,0]]},{"angle":195,"rows":[[0,0,1,1,0,0],[0,2,2,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,1,1,0],[0,0,2,2,0,0]]},{"angle":210,"rows":[[0,0,1,1,0,0],[0,2,1,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,2,1,0],[0,0,2,2,0,0]]},{"angle":225,"rows":[[0,0,1,1,0,0],[0,2,1,1,1,0],[2,2,1,1,1,1],[2,2,2,2,1,1],[0,2,2,2,1,0],[0,0,2,2,0,0]]},{"angle":240,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[2,2,1,1,1,1],[2,2,2,2,1,1],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":255,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[2,1,1,1,1,1],[2,2,2,2,2,1],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":270,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,1,1,1],[2,2,2,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":285,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,1,1,2],[1,2,2,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":300,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,1,2,2],[1,1,2,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":315,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":330,"rows":[[0,0,1,1,0,0],[0,1,1,1,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,2,2,2,0],[0,0,2,2,0,0]]},{"angle":345,"rows":[[0,0,1,1,0,0],[0,1,1,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,2,2,0],[0,0,2,2,0,0]]}],"8":[{"angle":0,"rows":[[0,0,0,1,2,0,0,0],[0,0,1,1,2,2,0,0],[0,1,1,1,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,2,2,2,0],[0,0,1,1,2,2,0,0],[0,0,0,1,2,0,0,0]]},{"angle":10,"rows":[[0,0,0,2,2,0,0,0],[0,0,1,1,2,2,0,0],[0,1,1,1,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,2,2,2,0],[0,0,1,1,2,2,0,0],[0,0,0,1,1,0,0,0]]},{"angle":20,"rows":[[0,0,0,2,2,0,0,0],[0,0,1,2,2,2,0,0],[0,1,1,2,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,1,2,2,0],[0,0,1,1,1,2,0,0],[0,0,0,1,1,0,0,0]]},{"angle":30,"rows":[[0,0,0,2,2,0,0,0],[0,0,1,2,2,2,0,0],[0,1,1,2,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,1,2,2,0],[0,0,1,1,1,2,0,0],[0,0,0,1,1,0,0,0]]},{"angle":40,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,1,1,2,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,1,2,2,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":50,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,1,2,2,2,2,2,0],[1,1,1,2,2,2,2,2],[1,1,1,1,1,2,2,2],[0,1,1,1,1,1,2,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":60,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[1,1,1,2,2,2,2,2],[1,1,1,1,1,2,2,2],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":70,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[1,1,1,2,2,2,2,2],[1,1,1,1,1,2,2,2],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":80,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[1,2,2,2,2,2,2,2],[1,1,1,1,1,1,1,2],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":90,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,2,2,2],[1,1,1,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":100,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,2,2,1],[2,1,1,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":110,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,1,1,1],[2,2,2,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":120,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,1,1,1],[2,2,2,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":130,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,1,0],[2,2,2,2,2,1,1,1],[2,2,2,1,1,1,1,1],[0,2,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":140,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":150,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,1,0,0],[0,2,2,2,2,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,1,1,1,1,0],[0,0,2,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":160,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,1,0,0],[0,2,2,2,2,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,1,1,1,1,0],[0,0,2,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":170,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,1,1,0,0],[0,2,2,2,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,1,1,1,0],[0,0,2,2,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":180,"rows":[[0,0,0,2,1,0,0,0],[0,0,2,2,1,1,0,0],[0,2,2,2,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,1,1,1,0],[0,0,2,2,1,1,0,0],[0,0,0,2,1,0,0,0]]},{"angle":190,"rows":[[0,0,0,1,1,0,0,0],[0,0,2,2,1,1,0,0],[0,2,2,2,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,1,1,1,0],[0,0,2,2,1,1,0,0],[0,0,0,2,2,0,0,0]]},{"angle":200,"rows":[[0,0,0,1,1,0,0,0],[0,0,2,1,1,1,0,0],[0,2,2,1,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,2,1,1,0],[0,0,2,2,2,1,0,0],[0,0,0,2,2,0,0,0]]},{"angle":210,"rows":[[0,0,0,1,1,0,0,0],[0,0,2,1,1,1,0,0],[0,2,2,1,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,2,1,1,0],[0,0,2,2,2,1,0,0],[0,0,0,2,2,0,0,0]]},{"angle":220,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,2,2,1,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,2,1,1,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":230,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,2,1,1,1,1,1,0],[2,2,2,1,1,1,1,1],[2,2,2,2,2,1,1,1],[0,2,2,2,2,2,1,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":240,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[2,2,2,1,1,1,1,1],[2,2,2,2,2,1,1,1],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":250,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[2,2,2,1,1,1,1,1],[2,2,2,2,2,1,1,1],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":260,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[2,1,1,1,1,1,1,1],[2,2,2,2,2,2,2,1],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":270,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,1,1,1],[2,2,2,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":280,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,1,1,2],[1,2,2,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":290,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,2,2,2],[1,1,1,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":300,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,2,2,2],[1,1,1,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":310,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,2,0],[1,1,1,1,1,2,2,2],[1,1,1,2,2,2,2,2],[0,1,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":320,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":330,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,2,0,0],[0,1,1,1,1,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,2,2,2,2,0],[0,0,1,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":340,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,2,0,0],[0,1,1,1,1,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,2,2,2,2,0],[0,0,1,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":350,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,2,2,0,0],[0,1,1,1,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,2,2,2,0],[0,0,1,1,2,2,0,0],[0,0,0,2,2,0,0,0]]}]};
   const lastControlRodRepeatTime = { ArrowUp: -Infinity, ArrowDown: -Infinity };
   let stepSeconds = 0;
   let diffusionStep = 0;
@@ -911,8 +917,30 @@ void main() {
           const rodMaterialId = controlRodMasks[maskIndex][sourceY * gridSize + sourceX];
           if (rodMaterialId !== 0) nextMaterialId = rodMaterialId;
         }
-        if (materialIds[index] !== nextMaterialId) updateFissileCell(index, nextMaterialId);
+        composedMaterialIds[index] = nextMaterialId;
       }
+    }
+
+    for (const drum of controlDrums) {
+      const pattern = DRUM_PATTERNS[drum.size]?.[drum.rotationIndex];
+      if (!pattern) continue;
+      for (let row = 0; row < drum.size; row++) {
+        const gridY = gridSize - 1 - (drum.y + row);
+        if (gridY < 0 || gridY >= gridSize) continue;
+        for (let column = 0; column < drum.size; column++) {
+          const gridX = drum.x + column;
+          if (gridX < 0 || gridX >= gridSize) continue;
+          const patternMaterial = pattern.rows[row][column];
+          if (patternMaterial === 0) continue;
+          composedMaterialIds[gridY * gridSize + gridX] =
+            patternMaterial === 1 ? drum.material1Id : drum.material2Id;
+        }
+      }
+    }
+
+    for (let index = 0; index < materialIds.length; index++) {
+      const nextMaterialId = composedMaterialIds[index];
+      if (materialIds[index] !== nextMaterialId) updateFissileCell(index, nextMaterialId);
     }
   }
 
@@ -925,6 +953,10 @@ void main() {
     for (let maskIndex = 0; maskIndex < controlRodMasks.length; maskIndex++) {
       controlRodOffsetX[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][0] * direction;
       controlRodOffsetY[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][1] * direction;
+    }
+    for (const drum of controlDrums) {
+      const patternCount = DRUM_PATTERNS[drum.size].length;
+      drum.rotationIndex = (drum.rotationIndex + direction + patternCount) % patternCount;
     }
     rebuildEffectiveMaterialGrid();
     uploadMaterialIds();
@@ -944,7 +976,8 @@ void main() {
     const e1 = crossSectionEnergies[left + 1];
     const fraction = (boundedEnergy - e0) / (e1 - e0);
     const values = crossSectionsByMaterial[materialId];
-    return values[left] + (values[left + 1] - values[left]) * fraction;
+    return (values[left] + (values[left + 1] - values[left]) * fraction) *
+      crossSectionMultiplier;
   }
 
   async function loadCrossSectionGrid() {
@@ -1424,17 +1457,23 @@ void main() {
   }
 
   function encodeGridText() {
-    return [baseMaterialIds, ...controlRodMasks].map(encodeMaterialGrid).join("");
+    const grids = [baseMaterialIds, ...controlRodMasks].map(encodeMaterialGrid).join("");
+    const drumRows = controlDrums.map((drum) =>
+      `control_drum{${drum.size},${drum.initialRotation},${drum.material1Id.toString(16).toUpperCase()},${drum.material2Id.toString(16).toUpperCase()},${drum.x},${drum.y}}`
+    );
+    return grids + (drumRows.length ? drumRows.join("\n") + "\n" : "");
   }
 
   function parseGridText(text) {
     const normalized = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
-    const rows = normalized.split(/\r\n|\n|\r/);
-    if (rows[rows.length - 1] === "") rows.pop();
+    const lines = normalized.split(/\r\n|\n|\r/);
+    while (lines.length && lines[lines.length - 1] === "") lines.pop();
+    const drumLines = lines.filter((line) => line.startsWith("control_drum{"));
+    const rows = lines.filter((line) => !line.startsWith("control_drum{"));
     const rowsPerGrid = gridSize;
     const gridCount = rows.length / rowsPerGrid;
     if (!Number.isInteger(gridCount) || (gridCount !== 1 && gridCount !== 5)) {
-      throw new Error(`Expected 1 base grid or 1 base grid plus 4 control-rod masks (${gridSize} or ${gridSize * 5} rows); found ${rows.length} rows.`);
+      throw new Error(`Expected 1 base grid or 1 base grid plus 4 control-rod masks (${gridSize} or ${gridSize * 5} rows), followed by optional control_drum records; found ${rows.length} grid rows.`);
     }
 
     const importedBase = new Uint8Array(gridSize * gridSize);
@@ -1455,7 +1494,24 @@ void main() {
         targetGrid[y * gridSize + x] = Number.parseInt(character, 16);
       }
     }
-    return { baseMaterialIds: importedBase, controlRodMasks: importedMasks };
+
+    const importedDrums = drumLines.map((line, index) => {
+      const match = /^control_drum\{(4|6|8),(\d+),([0-9a-f]),([0-9a-f]),(\d+),(\d+)\}$/i.exec(line);
+      if (!match) throw new Error(`Invalid control drum record on line ${rows.length + index + 1}.`);
+      const size = Number(match[1]);
+      const initialRotation = Number(match[2]);
+      const material1Id = Number.parseInt(match[3], 16);
+      const material2Id = Number.parseInt(match[4], 16);
+      const x = Number(match[5]);
+      const y = Number(match[6]);
+      const patternCount = DRUM_PATTERNS[size].length;
+      if (initialRotation >= patternCount || x >= gridSize || y >= gridSize ||
+          material1Id > 15 || material2Id > 15) {
+        throw new Error(`Control drum record on line ${rows.length + index + 1} contains an out-of-range value.`);
+      }
+      return { size, initialRotation, rotationIndex: initialRotation, material1Id, material2Id, x, y };
+    });
+    return { baseMaterialIds: importedBase, controlRodMasks: importedMasks, controlDrums: importedDrums };
   }
 
   function applyImportedGrid(importedGrid) {
@@ -1463,6 +1519,7 @@ void main() {
     for (let i = 0; i < controlRodMasks.length; i++) {
       controlRodMasks[i].set(importedGrid.controlRodMasks[i]);
     }
+    controlDrums.splice(0, controlDrums.length, ...importedGrid.controlDrums);
     resetControlRodOffsets();
     rebuildEffectiveMaterialGrid();
     uploadMaterialIds();
@@ -1480,7 +1537,7 @@ void main() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    gridFileStatus.textContent = `Exported the base grid and four control-rod masks (${gridSize} × ${gridSize} each).`;
+    gridFileStatus.textContent = `Exported the base grid, four control-rod masks, and ${controlDrums.length} control drum(s).`;
   }
 
   function uploadMaterialIds() {
@@ -1519,6 +1576,24 @@ void main() {
         );
     const materialId = Number(materialInput.value);
     const selectedRodMode = controlRodModeInput.value;
+    const drumSizeMatch = /^drum-(4|6|8)x\1$/.exec(selectedRodMode);
+    if (drumSizeMatch) {
+      if (event.type !== "pointerdown") return;
+      const size = Number(drumSizeMatch[1]);
+      controlDrums.push({
+        size,
+        initialRotation: 0,
+        rotationIndex: 0,
+        material1Id: 12,
+        material2Id: materialId,
+        x: targetX,
+        y: gridSize - 1 - targetY,
+      });
+      rebuildEffectiveMaterialGrid();
+      uploadMaterialIds();
+      render();
+      return;
+    }
     const rodModeIndex = ["moves-up", "moves-down", "moves-right", "moves-left"].indexOf(selectedRodMode);
     const targetGrid = rodModeIndex < 0 ? baseMaterialIds : controlRodMasks[rodModeIndex];
     let changed = false;
@@ -1557,6 +1632,7 @@ void main() {
 
   function resetSimulation(startPlaying) {
     resetControlRodOffsets();
+    for (const drum of controlDrums) drum.rotationIndex = drum.initialRotation;
     rebuildEffectiveMaterialGrid();
     uploadMaterialIds();
     playing = false;
@@ -1634,6 +1710,15 @@ void main() {
 
     heatTransportInput.removeAttribute("aria-invalid");
     heatTransportMultiplier = multiplier;
+  });
+  crossSectionMultiplierInput.addEventListener("input", () => {
+    const multiplier = crossSectionMultiplierInput.valueAsNumber;
+    if (!Number.isFinite(multiplier) || multiplier < 0) {
+      crossSectionMultiplierInput.setAttribute("aria-invalid", "true");
+      return;
+    }
+    crossSectionMultiplierInput.removeAttribute("aria-invalid");
+    crossSectionMultiplier = multiplier;
   });
 
   stepsPerFrameInput.addEventListener("input", () => {
@@ -1738,10 +1823,6 @@ void main() {
         // Painting still works when pointer capture is unavailable.
       }
     }
-  });
-
-  canvas.addEventListener("click", (event) => {
-    if (phase === "drawing") paintAt(event);
   });
 
   canvas.addEventListener("pointermove", (event) => {

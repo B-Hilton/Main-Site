@@ -72,8 +72,11 @@ permalink: /projects/webgl-reactor/
         <option value="moves-down">Moves down</option>
         <option value="moves-right">Moves right</option>
         <option value="moves-left">Moves left</option>
+        <option value="drum-4x4">4×4 control drum</option>
+        <option value="drum-6x6">6×6 control drum</option>
+        <option value="drum-8x8">8×8 control drum</option>
       </select>
-      <p style="margin: -0.4rem 0 0.75rem;">Directional modes paint movable masks; vacuum erases the selected layer.</p>
+      <p style="margin: -0.4rem 0 0.75rem;">Directional modes paint movable masks. Drum modes place one drum at the clicked cell; Up/Down rotates every drum and moves directional rods.</p>
 
       <label for="webgl-reactor-example-design"><strong>Example Design</strong></label>
       <select id="webgl-reactor-example-design" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
@@ -108,7 +111,7 @@ permalink: /projects/webgl-reactor/
         aria-describedby="webgl-reactor-grid-file-status"
         style="display: block; width: 100%; margin: 0.35rem 0 0.5rem;"
       >
-      <p style="margin-top: 0.35rem;">TXT files store the base grid followed by four 200 × 200 masks in Up, Down, Right, Left order.</p>
+      <p style="margin-top: 0.35rem;">TXT files store the base grid followed by four 200 × 200 masks in Up, Down, Right, Left order, then one control_drum{size,rotation,material1,material2,x,y} line per drum.</p>
       <p id="webgl-reactor-grid-file-status" role="status" aria-live="polite"></p>
       <button type="button" id="webgl-reactor-simulate">Simulate</button>
     </aside>
@@ -126,6 +129,16 @@ permalink: /projects/webgl-reactor/
         style="display: block; width: 100%; margin: 0.4rem 0 0.65rem;"
       >
       <p id="webgl-reactor-neutron-info">Neutrons: 0 / 4096</p>
+      <label for="webgl-reactor-cross-section-multiplier"><strong>Universal Cross-Section Multiplier</strong></label>
+      <input
+        id="webgl-reactor-cross-section-multiplier"
+        type="number"
+        min="0"
+        step="any"
+        value="1"
+        inputmode="decimal"
+        style="display: block; width: 100%; margin: 0.4rem 0 0.65rem;"
+      >
       <p id="webgl-reactor-boundary-deleted-average" role="status" aria-live="polite">Boundary deletions (8-step avg): 0.00 / physics step</p>
       <button type="button" id="webgl-reactor-toggle" aria-pressed="true">Pause</button>
       <p id="webgl-reactor-status" role="status" aria-live="polite">Playing · 0.00 s</p>
@@ -161,13 +174,18 @@ permalink: /projects/webgl-reactor/
 <p id="webgl-reactor-help" style="margin-top: 0.75rem;">
   The plate is 10 m × 10 m and 1 mm thick, with a 200 × 200 material grid. It
   starts as vacuum; paint concrete, steel, water, air, U235, Cd-113, Pb-208,
-  Pu-239, or Na-23 with a 1–50 cell square brush. Export TXT or upload a
+  Pu-239, or Na-23 with a 1–50 cell square brush. Control-rod drawing also
+  offers 4×4, 6×6, and 8×8 drums; each click places one, using graphite for
+  pattern value 1 and the selected material for value 2. Up/Down rotates all
+  drums and moves directional rod masks together. Export TXT or upload a
   200 × 200 text grid using one hex digit (0–F) per cell, with the top row
   first; 0 is vacuum. IDs A–F are reserved and currently simulate as insulating
   cells with concrete heat capacity. Concrete, steel, U235, Cd-113, Pb-208, and
   Pu-239 are static; water, air, and Na-23 flow at the selected speed and
   direction. The universal heat transport multiplier scales
-  conduction, boundary heat loss, and fluid advection. Steps/Frame sets the
+  conduction, boundary heat loss, and fluid advection. The Universal
+  Cross-Section Multiplier scales every material cross section before
+  interaction probabilities are calculated. Steps/Frame sets the
   number of physics steps per display frame, from 0 to 100.
   The Neutrons/sec control accumulates its rate between spawn checks.
   Spawn checks run every fourth physics step and choose random cells containing
