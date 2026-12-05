@@ -19,6 +19,8 @@
     { name: "Beryllium-9", conductivity: 150, volumetricHeatCapacity: 1850 * 2100 },
     { name: "Zircaloy", conductivity: 16, volumetricHeatCapacity: 6560 * 310 },
     { name: "Graphite", conductivity: 110, volumetricHeatCapacity: 1800 * 1000 },
+    { name: "LEU", conductivity: 27.5, volumetricHeatCapacity: 18730 * 116 },
+    { name: "HALEU", conductivity: 27.5, volumetricHeatCapacity: 18730 * 116 },
   ];
   const MAX_DIFFUSIVITY = Math.max(
     ...MATERIALS.slice(1).map(
@@ -33,7 +35,7 @@
   const DEFAULT_NEUTRON_SPAWN_RATE = 0;
   const MIN_NEUTRON_SPAWN_RATE = 0;
   const MAX_NEUTRON_SPAWN_RATE = 1000;
-  const REFERENCE_NEUTRON_HEAT_IMPULSE_WATTS = 500;
+  const REFERENCE_NEUTRON_HEAT_IMPULSE_WATTS = 1000;
   const U235_FISSION_ENERGY_MEV = 201;
   const PU239_FISSION_ENERGY_MEV = 210;
   const FISSION_HEAT_WATTS_PER_MEV =
@@ -315,6 +317,7 @@ float conductivity(uint material) {
   if (material == 10u) return 150.0;
   if (material == 11u) return 16.0;
   if (material == 12u) return 110.0;
+  if (material == 13u || material == 14u) return 27.5;
   return 0.0;
 }
 
@@ -331,6 +334,7 @@ float volumetricHeatCapacity(uint material) {
   if (material == 10u) return 1850.0 * 2100.0;
   if (material == 11u) return 6560.0 * 310.0;
   if (material == 12u) return 1800.0 * 1000.0;
+  if (material == 13u || material == 14u) return 18730.0 * 116.0;
   // Reserved material IDs use a safe placeholder capacity until defined.
   return 2300.0 * 880.0;
 }
@@ -635,7 +639,7 @@ void main() {
   let neutronSpawnRate = DEFAULT_NEUTRON_SPAWN_RATE;
   let neutronPhysicsStepCount = 0;
   let heatTransportMultiplier = 1;
-  let crossSectionMultiplier = 1;
+  let crossSectionMultiplier = 0.04;
   let powerToTemperatureScale = 0;
   let randomState = ((Math.random() * 0xffffffff) ^ Date.now()) >>> 0;
   if (randomState === 0) randomState = 1;
@@ -927,7 +931,7 @@ void main() {
   }
 
   function isFissileMaterial(materialId) {
-    return materialId === 5 || materialId === 8;
+    return materialId === 5 || materialId === 8 || materialId === 13 || materialId === 14;
   }
 
   function updateFissileCell(index, nextMaterialId) {
@@ -1041,7 +1045,7 @@ void main() {
     const materialIdsByName = {
       vacuum: 0, concrete: 1, steel: 2, water: 3, air: 4, u235: 5,
       cd113: 6, pb208: 7, pu239: 8, na23: 9, be9: 10, zircaloy: 11, graphite: 12,
-      blank_8: 13, blank_9: 14, blank_10: 15,
+      leu: 13, haleu: 14, blank_10: 15,
     };
     if (header[0] !== "energy_eV") throw new Error("Unexpected cross-section grid header.");
     const columnMaterialIds = header.slice(1).map((name) => materialIdsByName[name.toLowerCase()]);
@@ -1105,15 +1109,22 @@ void main() {
   }
 
   async function loadFissileInteractionTables() {
-    const [u235Probabilities, u235Nubar, pu239Probabilities, pu239Nubar] = await Promise.all([
+    const [u235Probabilities, u235Nubar, pu239Probabilities, pu239Nubar,
+      leuProbabilities, leuNubar, haleuProbabilities, haleuNubar] = await Promise.all([
       fetchEnergyTable("u235_interaction_probabilities.csv", 3),
       fetchEnergyTable("u235_nubar.csv", 1),
       fetchEnergyTable("pu239_interaction_probabilities.csv", 3),
       fetchEnergyTable("pu239_nubar.csv", 1),
+      fetchEnergyTable("leu_interaction_probabilities.csv", 3),
+      fetchEnergyTable("leu_nubar.csv", 1),
+      fetchEnergyTable("haleu_interaction_probabilities.csv", 3),
+      fetchEnergyTable("haleu_nubar.csv", 1),
     ]);
     fissileInteractionTables = {
       5: { probabilities: u235Probabilities, nubar: u235Nubar },
       8: { probabilities: pu239Probabilities, nubar: pu239Nubar },
+      13: { probabilities: leuProbabilities, nubar: leuNubar },
+      14: { probabilities: haleuProbabilities, nubar: haleuNubar },
     };
   }
 
@@ -1257,8 +1268,8 @@ void main() {
     const reactionRoll = randomUnit() * probabilityTotal;
 
     if (reactionRoll < fissionProbability) {
-      const fissionEnergyMeV = materialId === 5
-        ? U235_FISSION_ENERGY_MEV : PU239_FISSION_ENERGY_MEV;
+      const fissionEnergyMeV = materialId === 8
+        ? PU239_FISSION_ENERGY_MEV : U235_FISSION_ENERGY_MEV;
       neutronPowerField[cellIndex] += fissionEnergyMeV * FISSION_HEAT_WATTS_PER_MEV;
 
       const averageNeutronCount = interpolateEnergyTable(tables.nubar, energyMeV * 1e6, 0);
@@ -1290,6 +1301,14 @@ void main() {
     return interactFissile(8, index, cellIndex, energyMeV, x, y);
   }
 
+  function interactLEU(index, cellIndex, energyMeV, x, y) {
+    return interactFissile(13, index, cellIndex, energyMeV, x, y);
+  }
+
+  function interactHALEU(index, cellIndex, energyMeV, x, y) {
+    return interactFissile(14, index, cellIndex, energyMeV, x, y);
+  }
+
   const MATERIAL_INTERACTION_HANDLERS = [
     null,
     interactConcrete,
@@ -1304,6 +1323,8 @@ void main() {
     interactBeryllium,
     interactZircaloy,
     interactGraphite,
+    interactLEU,
+    interactHALEU,
   ];
 
   function advanceNeutron(index) {
@@ -1637,16 +1658,28 @@ void main() {
     brushValue.textContent = `${brushSize} × ${brushSize}`;
   }
 
+  const MATERIAL_CODE_ALPHABET =
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+  function encodeMaterialId(materialId) {
+    if (!Number.isInteger(materialId) || materialId < 0 ||
+        materialId >= MATERIAL_CODE_ALPHABET.length) {
+      throw new Error(`Material ID ${materialId} cannot be encoded in one character.`);
+    }
+    return MATERIAL_CODE_ALPHABET[materialId];
+  }
+
+  function decodeMaterialId(character) {
+    return MATERIAL_CODE_ALPHABET.indexOf(character);
+  }
+
   function encodeMaterialGrid(grid) {
     const rows = [];
     for (let y = gridSize - 1; y >= 0; y--) {
       let row = "";
       for (let x = 0; x < gridSize; x++) {
         const materialId = grid[y * gridSize + x];
-        if (materialId > 15) {
-          throw new Error(`Material ID ${materialId} cannot be encoded in one hexadecimal digit.`);
-        }
-        row += materialId.toString(16).toUpperCase();
+        row += encodeMaterialId(materialId);
       }
       rows.push(row);
     }
@@ -1656,7 +1689,7 @@ void main() {
   function encodeGridText() {
     const grids = [baseMaterialIds, ...controlRodMasks].map(encodeMaterialGrid).join("");
     const drumRows = controlDrums.map((drum) =>
-      `control_drum{${drum.size},${drum.initialRotation},${drum.material1Id.toString(16).toUpperCase()},${drum.material2Id.toString(16).toUpperCase()},${drum.x},${drum.y}}`
+      `control_drum{${drum.size},${drum.initialRotation},${encodeMaterialId(drum.material1Id)},${encodeMaterialId(drum.material2Id)},${drum.x},${drum.y}}`
     );
     return grids + (drumRows.length ? drumRows.join("\n") + "\n" : "");
   }
@@ -1667,6 +1700,15 @@ void main() {
     while (lines.length && lines[lines.length - 1] === "") lines.pop();
     const drumLines = lines.filter((line) => line.startsWith("control_drum{"));
     const rows = lines.filter((line) => !line.startsWith("control_drum{"));
+    const drumCodeCharacters = drumLines.flatMap((line) => {
+      const match = /^control_drum\{(4|6|8),(\d+),([0-9A-Za-z]),([0-9A-Za-z]),(\d+),(\d+)\}$/.exec(line);
+      return match ? [match[3], match[4]] : [];
+    }).join("");
+    const allCodes = rows.join("") + drumCodeCharacters;
+    const usesLegacyHex = /[a-f]/.test(allCodes) && !/[A-Zg-z]/.test(allCodes);
+    const decodeImportedMaterialId = (character) => usesLegacyHex
+      ? parseInt(character, 16)
+      : decodeMaterialId(character);
     const rowsPerGrid = gridSize;
     const gridCount = rows.length / rowsPerGrid;
     if (!Number.isInteger(gridCount) || (gridCount !== 1 && gridCount !== 5)) {
@@ -1685,25 +1727,26 @@ void main() {
       const y = gridSize - rowWithinGrid - 1;
       for (let x = 0; x < gridSize; x++) {
         const character = rows[row][x];
-        if (!/^[0-9a-f]$/i.test(character)) {
+        const materialId = decodeImportedMaterialId(character);
+        if (materialId < 0) {
           throw new Error(`Invalid material code "${character}" at row ${row + 1}, column ${x + 1}.`);
         }
-        targetGrid[y * gridSize + x] = Number.parseInt(character, 16);
+        targetGrid[y * gridSize + x] = materialId;
       }
     }
 
     const importedDrums = drumLines.map((line, index) => {
-      const match = /^control_drum\{(4|6|8),(\d+),([0-9a-f]),([0-9a-f]),(\d+),(\d+)\}$/i.exec(line);
+      const match = /^control_drum\{(4|6|8),(\d+),([0-9A-Za-z]),([0-9A-Za-z]),(\d+),(\d+)\}$/.exec(line);
       if (!match) throw new Error(`Invalid control drum record on line ${rows.length + index + 1}.`);
       const size = Number(match[1]);
       const initialRotation = Number(match[2]);
-      const material1Id = Number.parseInt(match[3], 16);
-      const material2Id = Number.parseInt(match[4], 16);
+      const material1Id = decodeImportedMaterialId(match[3]);
+      const material2Id = decodeImportedMaterialId(match[4]);
       const x = Number(match[5]);
       const y = Number(match[6]);
       const patternCount = DRUM_PATTERNS[size].length;
       if (initialRotation >= patternCount || x >= gridSize || y >= gridSize ||
-          material1Id > 15 || material2Id > 15) {
+          material1Id < 0 || material2Id < 0) {
         throw new Error(`Control drum record on line ${rows.length + index + 1} contains an out-of-range value.`);
       }
       return { size, initialRotation, rotationIndex: initialRotation, material1Id, material2Id, x, y };

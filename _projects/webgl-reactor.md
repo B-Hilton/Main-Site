@@ -15,9 +15,11 @@ permalink: /projects/webgl-reactor/
   Flow direction includes Through, which cools each water, air, and sodium cell toward
   300 K by the flow fraction each physics step without shifting heat between cells.
   Cross sections determine whether an interaction occurs along each neutron path.
-  U235 and Pu-239 then choose fission, capture, or elastic scattering using their
-  supplied energy-dependent probabilities. Fission releases 201 MeV for U235 or
-  210 MeV for Pu-239 and emits an integer number of neutrons sampled by unbiased
+  U235, Pu-239, LEU, and HALEU then choose fission, capture, or elastic scattering
+  using their supplied energy-dependent probabilities. LEU and HALEU use precomputed
+  U-235/U-238 mixtures for their total cross sections, interaction probabilities,
+  and neutron yield data. Fission releases 201 MeV for U235, LEU, or HALEU, and
+  210 MeV for Pu-239. It emits an integer number of neutrons sampled by unbiased
   rounding of the supplied energy-dependent mean. Fission neutrons have random
   planar directions and positive energies with a 2 MeV mean and 1.6 MeV standard
   deviation. Fissile elastic scattering randomizes direction and removes 0.8% of KE.
@@ -69,6 +71,8 @@ permalink: /projects/webgl-reactor/
         <option value="10">9Be</option>
         <option value="11">Zircaloy</option>
         <option value="12">Graphite</option>
+        <option value="13">LEU (5% U-235)</option>
+        <option value="14">HALEU (19.75% U-235)</option>
       </select>
 
       <label for="webgl-reactor-control-rod-mode"><strong>Control Rod Drawing</strong></label>
@@ -141,7 +145,7 @@ permalink: /projects/webgl-reactor/
         type="number"
         min="0"
         step="any"
-        value="1"
+        value="0.04"
         inputmode="decimal"
         style="display: block; width: 100%; margin: 0.4rem 0 0.65rem;"
       >
@@ -184,25 +188,26 @@ permalink: /projects/webgl-reactor/
   offers 4×4, 6×6, and 8×8 drums; each click places one, using graphite for
   pattern value 1 and the selected material for value 2. Up/Down rotates all
   drums and moves directional rod masks together. Export TXT or upload a
-  200 × 200 text grid using one hex digit (0–F) per cell, with the top row
-  first; 0 is vacuum. IDs A–F are reserved and currently simulate as insulating
-  cells with concrete heat capacity. Concrete, steel, U235, Cd-113, Pb-208, and
-  Pu-239 are static; water, air, and Na-23 flow at the selected speed and
-  direction. The universal heat transport multiplier scales
+  200 × 200 text grid using one character per cell from 0–9, A–Z, then a–z, with
+  the top row first; 0 is vacuum. IDs F–z are reserved and currently simulate as
+  insulating cells with concrete heat capacity. Concrete, steel, U235, LEU, HALEU,
+  Cd-113, Pb-208, and Pu-239 are static; water, air, and Na-23 flow at the selected speed and
+  direction. LEU and HALEU use pure U235's thermal properties. The universal heat transport multiplier scales
   conduction, boundary heat loss, and fluid advection. The Universal
-  Cross-Section Multiplier scales every material cross section before
-  interaction probabilities are calculated. Steps/Frame sets the
+  Cross-Section Multiplier defaults to 0.04 and scales every material cross section
+  before interaction probabilities are calculated. Steps/Frame sets the
   number of physics steps per display frame, from 0 to 100.
   The Neutrons/sec control defaults to 0 and accumulates its rate between spawn
   checks, which run every fourth physics step and choose random cells containing
-  U235 or Pu-239. Externally spawned neutron energies remain uniform from 1 eV to
+  U235, LEU, HALEU, or Pu-239. Externally spawned neutron energies remain uniform from 1 eV to
   10 MeV. Fission neutron counts use unbiased rounding of the supplied mean; fission
   neutron energies are sampled from a precomputed positive distribution. Fission
-  adds a one-step heat impulse scaled so a U235 fission matches the former 500 W
-  neutron impulse; Pu-239 heat scales with its 210 MeV release. Captures and other
+  adds a one-step heat impulse scaled so U235, LEU, or HALEU fission produces
+  1,000 W, double the former reference impulse; Pu-239 heat scales with its 210 MeV
+  release. Captures and other
   non-fission interactions add no heat. The compact total-cross-section table uses
   a 2% adaptive error target and logarithmic hash lookup. Neutrons are not drawn.
-  Exported/imported material grids preserve all hexadecimal IDs. New fluid
+  Exported/imported material grids preserve all material IDs. New fluid
   entering the grid is 300 K; heat leaving the outlet is shown as thermal power
   at 40% efficiency. Static edge materials exchange heat with 300 K surroundings.
   Steps/Frame controls neutron flight resolution as well as heat updates. Press
