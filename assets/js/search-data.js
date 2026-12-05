@@ -468,6 +468,11 @@ ninja.data = [{
               window.location.href = "/mn/projects/research-at-byu-with-hiyer/";
             },},{id: "projects-webgl-reactor",
           title: 'WebGL Reactor',
+          description: "Бийрээр материал сонгон зурдаг 2D WebGL дулааны симуляци.",
+          section: "Projects",handler: () => {
+              window.location.href = "/mn/projects/webgl-reactor/";
+            },},{id: "projects-webgl-reactor",
+          title: 'WebGL Reactor',
           description: "A 2D WebGL heat simulation with a brush-based material editor.",
           section: "Projects",handler: () => {
               window.location.href = "/projects/webgl-reactor/";
