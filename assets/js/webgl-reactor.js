@@ -50,6 +50,7 @@
   const ELECTRON_VOLT_JOULES = 1.602176634e-19;
   const ENERGY_RETENTION_LUT_SIZE = 256;
   const FISSION_ENERGY_LUT_SIZE = 2048;
+  const MAX_FISSION_EVENTS_PER_FRAME = 2048;
   const MAX_SCATTERS_PER_NEUTRON_STEP = 64;
   const SODIUM_CAPTURE_THRESHOLD_MEV = 0.08e-6;
   const SODIUM_CAPTURE_PROBABILITY = 0.18;
@@ -173,6 +174,8 @@
   const gridInfo = document.getElementById("webgl-reactor-grid-info");
   const neutronRateInput = document.getElementById("webgl-reactor-neutron-rate");
   const neutronInfo = document.getElementById("webgl-reactor-neutron-info");
+  const simulationViewInput = document.getElementById("webgl-reactor-view");
+  const simulationViewValue = document.getElementById("webgl-reactor-view-value");
   const boundaryDeletedAverage = document.getElementById("webgl-reactor-boundary-deleted-average");
   const flowDirectionInput = document.getElementById("webgl-reactor-flow-direction");
   const flowDirectionValue = document.getElementById("webgl-reactor-flow-direction-value");
@@ -206,6 +209,8 @@
     !gridInfo ||
     !neutronRateInput ||
     !neutronInfo ||
+    !simulationViewInput ||
+    !simulationViewValue ||
     !boundaryDeletedAverage ||
     !flowDirectionInput ||
     !flowDirectionValue ||
@@ -251,6 +256,7 @@
     resetButton.disabled = true;
     editButton.disabled = true;
     neutronRateInput.disabled = true;
+    simulationViewInput.disabled = true;
     flowDirectionInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
@@ -268,6 +274,7 @@
     resetButton.disabled = true;
     editButton.disabled = true;
     neutronRateInput.disabled = true;
+    simulationViewInput.disabled = true;
     flowDirectionInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
@@ -551,6 +558,22 @@ void main() {
   color = vec4(displayColor, 1.0);
 }`;
 
+  const fissionPointVertexSource = `#version 300 es
+in vec2 a_position;
+void main() {
+  gl_Position = vec4((a_position / 10.0) * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 4.0;
+}`;
+
+  const fissionPointFragmentSource = `#version 300 es
+precision highp float;
+out vec4 color;
+void main() {
+  vec2 offset = gl_PointCoord - vec2(0.5);
+  if (dot(offset, offset) > 0.25) discard;
+  color = vec4(1.0, 0.0, 0.0, 1.0);
+}`;
+
   const averageSource = `#version 300 es
 precision highp float;
 precision highp int;
@@ -628,6 +651,9 @@ void main() {
 
   let heatProgram;
   let displayProgram;
+  let fissionPointProgram;
+  let fissionPointVao;
+  let fissionPointBuffer;
   let averageProgram;
   let neutronPowerTexture;
   let neutronPowerField;
@@ -675,6 +701,9 @@ void main() {
   const neutronEnergyMeV = new Float32Array(MAX_NEUTRONS);
   const newbornNeutrons = new Uint8Array(MAX_NEUTRONS);
   let neutronCount = 0;
+  const fissionEventPositions = new Float32Array(MAX_FISSION_EVENTS_PER_FRAME * 2);
+  let fissionEventCount = 0;
+  let activeSimulationView = 2;
   const fissileCellIndices = new Int32Array(gridSize * gridSize);
   const fissileCellSlotByGridIndex = new Int32Array(gridSize * gridSize);
   fissileCellSlotByGridIndex.fill(-1);
@@ -866,6 +895,7 @@ void main() {
   try {
     heatProgram = createProgram(heatSource);
     displayProgram = createProgram(displaySource);
+    fissionPointProgram = createProgram(fissionPointFragmentSource, fissionPointVertexSource);
     averageProgram = createProgram(averageSource);
     targets = createTargets(gridSize);
     neutronPowerTexture = createNeutronPowerTexture(gridSize);
@@ -873,6 +903,16 @@ void main() {
     neutronPowerField = new Float32Array(gridSize * gridSize);
     averageTargets = createAverageTargets(gridSize);
 
+    fissionPointVao = gl.createVertexArray();
+    fissionPointBuffer = gl.createBuffer();
+    gl.bindVertexArray(fissionPointVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, fissionPointBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, fissionEventPositions.byteLength, gl.DYNAMIC_DRAW);
+    const fissionPositionAttribute = gl.getAttribLocation(fissionPointProgram, "a_position");
+    gl.enableVertexAttribArray(fissionPositionAttribute);
+    gl.vertexAttribPointer(fissionPositionAttribute, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, null);
 
   } catch (error) {
     engineStatus.textContent = `WebGL setup failed: ${error.message}`;
@@ -881,6 +921,7 @@ void main() {
     resetButton.disabled = true;
     editButton.disabled = true;
     neutronRateInput.disabled = true;
+    simulationViewInput.disabled = true;
     flowDirectionInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
@@ -1268,6 +1309,14 @@ void main() {
     const reactionRoll = randomUnit() * probabilityTotal;
 
     if (reactionRoll < fissionProbability) {
+      if (activeSimulationView === 1 &&
+          fissionEventCount < MAX_FISSION_EVENTS_PER_FRAME) {
+        const pointOffset = fissionEventCount * 2;
+        fissionEventPositions[pointOffset] = x;
+        fissionEventPositions[pointOffset + 1] = y;
+        fissionEventCount++;
+      }
+
       const fissionEnergyMeV = materialId === 8
         ? PU239_FISSION_ENERGY_MEV : U235_FISSION_ENERGY_MEV;
       neutronPowerField[cellIndex] += fissionEnergyMeV * FISSION_HEAT_WATTS_PER_MEV;
@@ -1583,8 +1632,20 @@ void main() {
     gl.bindTexture(gl.TEXTURE_2D, materialTexture);
     gl.uniform1i(displayUniforms.materials, 1);
     gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(displayUniforms.viewMaterials, phase === "drawing" ? 1 : 0);
+    const showMaterials = phase === "drawing" || activeSimulationView === 1;
+    gl.uniform1i(displayUniforms.viewMaterials, showMaterials ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (phase === "simulating" && activeSimulationView === 1 && fissionEventCount > 0) {
+      gl.useProgram(fissionPointProgram);
+      gl.bindVertexArray(fissionPointVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, fissionPointBuffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, fissionEventPositions, 0, fissionEventCount * 2);
+      gl.drawArrays(gl.POINTS, 0, fissionEventCount);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    }
+    fissionEventCount = 0;
   }
 
   function updateGridInfo() {
@@ -1871,6 +1932,7 @@ void main() {
   }
 
   function resetSimulation(startPlaying) {
+    fissionEventCount = 0;
     resetControlRodOffsets();
     for (const drum of controlDrums) drum.rotationIndex = drum.initialRotation;
     rebuildEffectiveMaterialGrid();
@@ -1966,6 +2028,14 @@ void main() {
     const value = Math.max(0, Math.min(100, Math.round(Number(stepsPerFrameInput.value))));
     stepsPerFrameInput.value = String(value);
     stepsPerFrameValue.textContent = String(value);
+  });
+
+  simulationViewInput.addEventListener("input", () => {
+    activeSimulationView = Number(simulationViewInput.value) === 1 ? 1 : 2;
+    const viewName = activeSimulationView === 1 ? "Fission events" : "Thermal";
+    simulationViewValue.textContent = viewName;
+    simulationViewInput.setAttribute("aria-valuetext", viewName);
+    render();
   });
 
   neutronRateInput.addEventListener("input", () => {

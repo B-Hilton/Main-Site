@@ -127,6 +127,17 @@ permalink: /projects/webgl-reactor/
     </aside>
 
     <aside id="webgl-reactor-simulation-controls" style="min-width: 0;" hidden>
+      <label for="webgl-reactor-view"><strong>View: <output id="webgl-reactor-view-value">Thermal</output></strong></label>
+      <input
+        id="webgl-reactor-view"
+        type="range"
+        min="1"
+        max="2"
+        step="1"
+        value="2"
+        aria-valuetext="Thermal"
+        style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;"
+      >
       <label for="webgl-reactor-neutron-rate"><strong>Neutrons/sec</strong></label>
       <input
         id="webgl-reactor-neutron-rate"
@@ -207,7 +218,10 @@ permalink: /projects/webgl-reactor/
   release. Captures and other
   non-fission interactions add no heat. The compact total-cross-section table uses
   a 2% adaptive error target and logarithmic hash lookup. Neutrons are not drawn.
-  Exported/imported material grids preserve all material IDs. New fluid
+  The simulation View slider defaults to Thermal; Fission events shows the
+  material-color drawing view with red points for fissions in the last rendered
+  frame. Event locations are collected only in that view, with at most the first
+  2,048 fissions per frame shown. Exported/imported material grids preserve all material IDs. New fluid
   entering the grid is 300 K; heat leaving the outlet is shown as thermal power
   at 40% efficiency. Static edge materials exchange heat with 300 K surroundings.
   Steps/Frame controls neutron flight resolution as well as heat updates. Press
