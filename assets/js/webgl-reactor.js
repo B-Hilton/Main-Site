@@ -30,10 +30,15 @@
   const SIMULATION_SPEED = 12;
   const MAX_FLOW_SPEED_METERS_PER_SECOND = 4;
   const MAX_HEAT_TRANSPORT_MULTIPLIER = 100;
-  const DEFAULT_NEUTRON_SPAWN_RATE = 20;
+  const DEFAULT_NEUTRON_SPAWN_RATE = 0;
   const MIN_NEUTRON_SPAWN_RATE = 0;
   const MAX_NEUTRON_SPAWN_RATE = 1000;
-  const NEUTRON_ABSORPTION_POWER_WATTS = 500;
+  const REFERENCE_NEUTRON_HEAT_IMPULSE_WATTS = 500;
+  const U235_FISSION_ENERGY_MEV = 201;
+  const PU239_FISSION_ENERGY_MEV = 210;
+  const FISSION_HEAT_WATTS_PER_MEV =
+    REFERENCE_NEUTRON_HEAT_IMPULSE_WATTS / U235_FISSION_ENERGY_MEV;
+  const FISSILE_SCATTER_RETENTION = 1 - 0.008;
   const MAX_NEUTRONS = 4096;
   const NEUTRON_SPAWN_STEP_INTERVAL = 4;
   const LOG_HASH_SIZE = 4096;
@@ -42,6 +47,7 @@
   const NEUTRON_MASS_KG = 1.67492749804e-27;
   const ELECTRON_VOLT_JOULES = 1.602176634e-19;
   const ENERGY_RETENTION_LUT_SIZE = 256;
+  const FISSION_ENERGY_LUT_SIZE = 2048;
   const MAX_SCATTERS_PER_NEUTRON_STEP = 64;
   const SODIUM_CAPTURE_THRESHOLD_MEV = 0.08e-6;
   const SODIUM_CAPTURE_PROBABILITY = 0.18;
@@ -103,9 +109,50 @@
     return table;
   }
 
+  function makeFissionEnergyTable() {
+    const normalQuantiles = new Float64Array(FISSION_ENERGY_LUT_SIZE);
+    for (let i = 0; i < FISSION_ENERGY_LUT_SIZE; i++) {
+      normalQuantiles[i] = inverseNormalCdf((i + 0.5) / FISSION_ENERGY_LUT_SIZE);
+    }
+
+    // A log-normal distribution stays positive. Tune its shape to the requested
+    // coefficient of variation, then scale the lookup table to a 2 MeV mean.
+    const targetCoefficientOfVariation = 1.6 / 2;
+    let low = 0;
+    let high = 2;
+    for (let iteration = 0; iteration < 32; iteration++) {
+      const sigma = (low + high) * 0.5;
+      let sum = 0;
+      let sumSquares = 0;
+      for (let i = 0; i < normalQuantiles.length; i++) {
+        const value = Math.exp(sigma * normalQuantiles[i]);
+        sum += value;
+        sumSquares += value * value;
+      }
+      const mean = sum / normalQuantiles.length;
+      const coefficientOfVariation =
+        Math.sqrt(Math.max(0, sumSquares / normalQuantiles.length - mean * mean)) / mean;
+      if (coefficientOfVariation < targetCoefficientOfVariation) low = sigma;
+      else high = sigma;
+    }
+
+    const sigma = (low + high) * 0.5;
+    let sum = 0;
+    for (let i = 0; i < normalQuantiles.length; i++) {
+      sum += Math.exp(sigma * normalQuantiles[i]);
+    }
+    const scale = 2 / (sum / normalQuantiles.length);
+    const table = new Float32Array(FISSION_ENERGY_LUT_SIZE);
+    for (let i = 0; i < table.length; i++) {
+      table[i] = scale * Math.exp(sigma * normalQuantiles[i]);
+    }
+    return table;
+  }
+
   const WATER_RETENTION_LUT = makeRetentionTable(0, 1);
   const AIR_RETENTION_LUT = makeRetentionTable(0.758, 1);
   const SODIUM_RETENTION_LUT = makeRetentionTable(0.84, 1);
+  const FISSION_NEUTRON_ENERGY_LUT = makeFissionEnergyTable();
   const SCATTER_DIRECTION_LUT = Array.from({ length: ENERGY_RETENTION_LUT_SIZE }, (_, i) => {
     const angle = (i + 0.5) * Math.PI * 2 / ENERGY_RETENTION_LUT_SIZE;
     return [Math.cos(angle), Math.sin(angle)];
@@ -114,6 +161,10 @@
 
   const THERMAL_EFFICIENCY = 0.4;
   const FLOW_DIRECTIONS = ["Up", "Down", "Right", "Left", "Through"];
+  const reactorScriptUrl = document.currentScript?.src;
+  const REACTOR_DATA_DIRECTORY = reactorScriptUrl
+    ? new URL("../data/", reactorScriptUrl)
+    : new URL("/assets/data/", window.location.href);
   const canvas = document.getElementById("webgl-reactor-canvas");
   const toggleButton = document.getElementById("webgl-reactor-toggle");
   const status = document.getElementById("webgl-reactor-status");
@@ -618,6 +669,7 @@ void main() {
   const neutronPositions = new Float32Array(MAX_NEUTRONS * 2);
   const neutronVelocities = new Float32Array(MAX_NEUTRONS * 2);
   const neutronEnergyMeV = new Float32Array(MAX_NEUTRONS);
+  const newbornNeutrons = new Uint8Array(MAX_NEUTRONS);
   let neutronCount = 0;
   const fissileCellIndices = new Int32Array(gridSize * gridSize);
   const fissileCellSlotByGridIndex = new Int32Array(gridSize * gridSize);
@@ -625,6 +677,7 @@ void main() {
   let fissileCellCount = 0;
   let crossSectionEnergies = null;
   let crossSectionsByMaterial = null;
+  let fissileInteractionTables = null;
   let logarithmicHash = null;
   let hashLogMinimum = 0;
   let hashLogStep = 0;
@@ -1017,6 +1070,73 @@ void main() {
     }
   }
 
+  async function fetchEnergyTable(filename, expectedColumns) {
+    const response = await fetch(new URL(filename, REACTOR_DATA_DIRECTORY));
+    if (!response.ok) {
+      throw new Error(filename + " request failed (" + response.status + ").");
+    }
+    const lines = (await response.text()).trim().split(/\r?\n/);
+    const headerIndex = lines.findIndex((line) => line.startsWith("energy_eV,"));
+    if (headerIndex < 0) throw new Error("Missing energy table header in " + filename + ".");
+    const header = lines[headerIndex].split(",");
+    if (header.length !== expectedColumns + 1 || header[0] !== "energy_eV") {
+      throw new Error("Unexpected energy table columns in " + filename + ".");
+    }
+
+    const rowCount = lines.length - headerIndex - 1;
+    const energies = new Float32Array(rowCount);
+    const logEnergies = new Float32Array(rowCount);
+    const columns = Array.from({ length: expectedColumns }, () => new Float32Array(rowCount));
+    for (let row = 0; row < rowCount; row++) {
+      const fields = lines[headerIndex + row + 1].split(",").map(Number);
+      if (fields.length !== expectedColumns + 1 ||
+          fields.some((value) => !Number.isFinite(value)) || fields[0] <= 0 ||
+          (row > 0 && fields[0] <= energies[row - 1])) {
+        throw new Error("Invalid energy table row in " + filename + ".");
+      }
+      energies[row] = fields[0];
+      logEnergies[row] = Math.log(fields[0]);
+      for (let column = 0; column < expectedColumns; column++) {
+        columns[column][row] = fields[column + 1];
+      }
+    }
+    if (rowCount < 2) throw new Error("Energy table needs at least two rows in " + filename + ".");
+    return { energies, logEnergies, columns };
+  }
+
+  async function loadFissileInteractionTables() {
+    const [u235Probabilities, u235Nubar, pu239Probabilities, pu239Nubar] = await Promise.all([
+      fetchEnergyTable("u235_interaction_probabilities.csv", 3),
+      fetchEnergyTable("u235_nubar.csv", 1),
+      fetchEnergyTable("pu239_interaction_probabilities.csv", 3),
+      fetchEnergyTable("pu239_nubar.csv", 1),
+    ]);
+    fissileInteractionTables = {
+      5: { probabilities: u235Probabilities, nubar: u235Nubar },
+      8: { probabilities: pu239Probabilities, nubar: pu239Nubar },
+    };
+  }
+
+  function interpolateEnergyTable(table, energyEv, columnIndex) {
+    const last = table.energies.length - 1;
+    const boundedEnergy = Math.max(table.energies[0], Math.min(table.energies[last], energyEv));
+    if (boundedEnergy <= table.energies[0]) return table.columns[columnIndex][0];
+    if (boundedEnergy >= table.energies[last]) return table.columns[columnIndex][last];
+
+    const logEnergy = Math.log(boundedEnergy);
+    let low = 0;
+    let high = last;
+    while (high - low > 1) {
+      const middle = (low + high) >> 1;
+      if (table.logEnergies[middle] <= logEnergy) low = middle;
+      else high = middle;
+    }
+    const fraction = (logEnergy - table.logEnergies[low]) /
+      (table.logEnergies[high] - table.logEnergies[low]);
+    const values = table.columns[columnIndex];
+    return values[low] + (values[high] - values[low]) * fraction;
+  }
+
   function removeNeutron(index) {
     const last = --neutronCount;
     if (index !== last) {
@@ -1025,6 +1145,7 @@ void main() {
       neutronVelocities[index * 2] = neutronVelocities[last * 2];
       neutronVelocities[index * 2 + 1] = neutronVelocities[last * 2 + 1];
       neutronEnergyMeV[index] = neutronEnergyMeV[last];
+      newbornNeutrons[index] = newbornNeutrons[last];
     }
   }
 
@@ -1042,6 +1163,7 @@ void main() {
     neutronVelocities[index * 2] = direction[0] * speed;
     neutronVelocities[index * 2 + 1] = direction[1] * speed;
     neutronEnergyMeV[index] = energyMeV;
+    newbornNeutrons[index] = 1;
   }
 
   function spawnNeutron() {
@@ -1054,6 +1176,135 @@ void main() {
     addNeutron((cellX + randomUnit()) * cellEdge, (cellY + randomUnit()) * cellEdge,
       energyMeV, Math.floor(randomUnit() * ENERGY_RETENTION_LUT_SIZE));
   }
+
+  function scatterNeutron(index, retention, retentionTable = null) {
+    const offset = index * 2;
+    const energyMeV = neutronEnergyMeV[index];
+    if (retentionTable) {
+      retention = retentionTable[Math.floor(randomUnit() * ENERGY_RETENTION_LUT_SIZE)];
+    }
+    const newEnergyMeV = Math.max(MIN_NEUTRON_ENERGY_MEV, energyMeV * retention);
+    const newSpeed = neutronSpeedForEnergy(newEnergyMeV);
+    const direction = SCATTER_DIRECTION_LUT[
+      Math.floor(randomUnit() * ENERGY_RETENTION_LUT_SIZE)
+    ];
+    neutronEnergyMeV[index] = newEnergyMeV;
+    neutronVelocities[offset] = direction[0] * newSpeed;
+    neutronVelocities[offset + 1] = direction[1] * newSpeed;
+    return true;
+  }
+
+  function interactConcrete(index, _cellIndex, energyMeV) {
+    if (energyMeV < CONCRETE_CAPTURE_THRESHOLD_MEV &&
+        randomUnit() < CONCRETE_CAPTURE_PROBABILITY) return false;
+    return scatterNeutron(index, CONCRETE_RETENTION);
+  }
+
+  function interactSteel(index, _cellIndex, energyMeV) {
+    if (energyMeV < STEEL_CAPTURE_THRESHOLD_MEV &&
+        randomUnit() < STEEL_CAPTURE_PROBABILITY) return false;
+    return scatterNeutron(index, STEEL_RETENTION);
+  }
+
+  function interactWater(index, _cellIndex, energyMeV) {
+    if (energyMeV < THERMAL_CAPTURE_THRESHOLD_MEV &&
+        randomUnit() < WATER_CAPTURE_PROBABILITY) return false;
+    return scatterNeutron(index, 0, WATER_RETENTION_LUT);
+  }
+
+  function interactAir(index, _cellIndex, energyMeV) {
+    if (energyMeV < THERMAL_CAPTURE_THRESHOLD_MEV &&
+        randomUnit() < AIR_CAPTURE_PROBABILITY) return false;
+    return scatterNeutron(index, 0, AIR_RETENTION_LUT);
+  }
+
+  function interactCadmium(index, _cellIndex, energyMeV) {
+    if (energyMeV < CADMIUM_CAPTURE_THRESHOLD_MEV) return false;
+    if (energyMeV < CADMIUM_SCATTER_THRESHOLD_MEV &&
+        randomUnit() < CADMIUM_INTERMEDIATE_CAPTURE_PROBABILITY) return false;
+    return scatterNeutron(index, CADMIUM_RETENTION);
+  }
+
+  function interactLead(index) {
+    return scatterNeutron(index, LEAD_RETENTION);
+  }
+
+  function interactSodium(index, _cellIndex, energyMeV) {
+    if (energyMeV < SODIUM_CAPTURE_THRESHOLD_MEV &&
+        randomUnit() < SODIUM_CAPTURE_PROBABILITY) return false;
+    return scatterNeutron(index, 0, SODIUM_RETENTION_LUT);
+  }
+
+  function interactBeryllium(index) {
+    return scatterNeutron(index, 1 - 0.112);
+  }
+
+  function interactZircaloy(index) {
+    return scatterNeutron(index, 1 - 0.0111);
+  }
+
+  function interactGraphite(index) {
+    return scatterNeutron(index, 1 - 0.084);
+  }
+
+  function interactFissile(materialId, index, cellIndex, energyMeV, x, y) {
+    const tables = fissileInteractionTables[materialId];
+    const probabilities = tables.probabilities;
+    const fissionProbability = interpolateEnergyTable(probabilities, energyMeV * 1e6, 0);
+    const captureProbability = interpolateEnergyTable(probabilities, energyMeV * 1e6, 1);
+    const scatterProbability = interpolateEnergyTable(probabilities, energyMeV * 1e6, 2);
+    const probabilityTotal = fissionProbability + captureProbability + scatterProbability;
+    const reactionRoll = randomUnit() * probabilityTotal;
+
+    if (reactionRoll < fissionProbability) {
+      const fissionEnergyMeV = materialId === 5
+        ? U235_FISSION_ENERGY_MEV : PU239_FISSION_ENERGY_MEV;
+      neutronPowerField[cellIndex] += fissionEnergyMeV * FISSION_HEAT_WATTS_PER_MEV;
+
+      const averageNeutronCount = interpolateEnergyTable(tables.nubar, energyMeV * 1e6, 0);
+      let neutronCountToSpawn = Math.floor(averageNeutronCount);
+      const fractionalNeutronCount = averageNeutronCount - neutronCountToSpawn;
+      if (fractionalNeutronCount > 0 && randomUnit() < fractionalNeutronCount) {
+        neutronCountToSpawn++;
+      }
+      neutronCountToSpawn = Math.min(neutronCountToSpawn, MAX_NEUTRONS - neutronCount);
+      for (let i = 0; i < neutronCountToSpawn; i++) {
+        const fissionNeutronEnergy = FISSION_NEUTRON_ENERGY_LUT[
+          Math.floor(randomUnit() * FISSION_ENERGY_LUT_SIZE)
+        ];
+        const directionIndex = Math.floor(randomUnit() * ENERGY_RETENTION_LUT_SIZE);
+        addNeutron(x, y, fissionNeutronEnergy, directionIndex);
+      }
+      return false;
+    }
+
+    if (reactionRoll < fissionProbability + captureProbability) return false;
+    return scatterNeutron(index, FISSILE_SCATTER_RETENTION);
+  }
+
+  function interactU235(index, cellIndex, energyMeV, x, y) {
+    return interactFissile(5, index, cellIndex, energyMeV, x, y);
+  }
+
+  function interactPu239(index, cellIndex, energyMeV, x, y) {
+    return interactFissile(8, index, cellIndex, energyMeV, x, y);
+  }
+
+  const MATERIAL_INTERACTION_HANDLERS = [
+    null,
+    interactConcrete,
+    interactSteel,
+    interactWater,
+    interactAir,
+    interactU235,
+    interactCadmium,
+    interactLead,
+    interactPu239,
+    interactSodium,
+    interactBeryllium,
+    interactZircaloy,
+    interactGraphite,
+  ];
 
   function advanceNeutron(index) {
     const offset = index * 2;
@@ -1129,76 +1380,17 @@ void main() {
           y += directionY * distanceToInteraction;
           remainingTime = Math.max(0, remainingTime - distanceToInteraction / speed);
 
-          if (materialId === 1 || materialId === 2 || materialId === 3 ||
-              materialId === 4 || materialId === 6 || materialId === 7 || materialId === 9 ||
-              materialId === 10 || materialId === 11 || materialId === 12) {
-            let captureProbability = 0;
-            let retention = 0;
-            let retentionTable = null;
-
-            if (materialId === 1) {
-              retention = CONCRETE_RETENTION;
-              if (energyMeV < CONCRETE_CAPTURE_THRESHOLD_MEV) {
-                captureProbability = CONCRETE_CAPTURE_PROBABILITY;
-              }
-            } else if (materialId === 2) {
-              retention = STEEL_RETENTION;
-              if (energyMeV < STEEL_CAPTURE_THRESHOLD_MEV) {
-                captureProbability = STEEL_CAPTURE_PROBABILITY;
-              }
-            } else if (materialId === 6) {
-              retention = CADMIUM_RETENTION;
-              if (energyMeV < CADMIUM_CAPTURE_THRESHOLD_MEV) {
-                captureProbability = 1;
-              } else if (energyMeV < CADMIUM_SCATTER_THRESHOLD_MEV) {
-                captureProbability = CADMIUM_INTERMEDIATE_CAPTURE_PROBABILITY;
-              }
-            } else if (materialId === 7) {
-              retention = LEAD_RETENTION;
-            } else if (materialId === 10) {
-              retention = 1 - 0.112;
-            } else if (materialId === 11) {
-              retention = 1 - 0.0111;
-            } else if (materialId === 12) {
-              retention = 1 - 0.084;
-            } else {
-              const captureThresholdMeV = materialId === 9
-                ? SODIUM_CAPTURE_THRESHOLD_MEV : THERMAL_CAPTURE_THRESHOLD_MEV;
-              captureProbability = materialId === 9 ? SODIUM_CAPTURE_PROBABILITY
-                : materialId === 3 ? WATER_CAPTURE_PROBABILITY : AIR_CAPTURE_PROBABILITY;
-              if (energyMeV >= captureThresholdMeV) captureProbability = 0;
-              retentionTable = materialId === 3 ? WATER_RETENTION_LUT
-                : materialId === 4 ? AIR_RETENTION_LUT : SODIUM_RETENTION_LUT;
-            }
-
-            if (captureProbability >= 1 ||
-                (captureProbability > 0 && randomUnit() < captureProbability)) {
-              neutronPowerField[cellIndex] += NEUTRON_ABSORPTION_POWER_WATTS;
-              neutronPositions[offset] = x;
-              neutronPositions[offset + 1] = y;
-              return false;
-            }
-
-            if (retentionTable) {
-              retention = retentionTable[Math.floor(randomUnit() * ENERGY_RETENTION_LUT_SIZE)];
-            }
-            const newEnergyMeV = Math.max(MIN_NEUTRON_ENERGY_MEV, energyMeV * retention);
-            const newSpeed = neutronSpeedForEnergy(newEnergyMeV);
-            const newDirection =
-              SCATTER_DIRECTION_LUT[Math.floor(randomUnit() * ENERGY_RETENTION_LUT_SIZE)];
-            neutronEnergyMeV[index] = newEnergyMeV;
-            neutronVelocities[offset] = newDirection[0] * newSpeed;
-            neutronVelocities[offset + 1] = newDirection[1] * newSpeed;
-            scatterCount++;
-            remainingDistance = 0;
-            break;
-          }
-
-          // Interactions in remaining materials remain total absorption for now.
-          neutronPowerField[cellIndex] += NEUTRON_ABSORPTION_POWER_WATTS;
           neutronPositions[offset] = x;
           neutronPositions[offset + 1] = y;
-          return false;
+          const handler = MATERIAL_INTERACTION_HANDLERS[materialId];
+          const survives = handler
+            ? handler(index, cellIndex, energyMeV, x, y)
+            : false;
+          if (!survives) return false;
+
+          scatterCount++;
+          remainingDistance = 0;
+          break;
         }
 
         x += directionX * segmentLength;
@@ -1229,8 +1421,13 @@ void main() {
 
   function prepareNeutronsForStep() {
     neutronPowerField.fill(0);
+    newbornNeutrons.fill(0, 0, neutronCount);
     let boundaryDeletedThisStep = 0;
     for (let index = 0; index < neutronCount;) {
+      if (newbornNeutrons[index]) {
+        index++;
+        continue;
+      }
       const result = advanceNeutron(index);
       if (result !== true) {
         if (result === "boundary") boundaryDeletedThisStep++;
@@ -1650,6 +1847,7 @@ void main() {
     boundaryDeletionHistoryLength = 0;
     boundaryDeletionHistorySum = 0;
     neutronCount = 0;
+    newbornNeutrons.fill(0);
     neutronPowerField.fill(0);
     uploadNeutronPowerField();
 
@@ -1667,8 +1865,8 @@ void main() {
   }
 
   function startSimulation() {
-    if (!crossSectionsByMaterial) {
-      engineStatus.textContent = "Waiting for the cross-section table to load.";
+    if (!crossSectionsByMaterial || !fissileInteractionTables) {
+      engineStatus.textContent = "Waiting for the neutron data tables to load.";
       return;
     }
     phase = "simulating";
@@ -1843,12 +2041,12 @@ void main() {
   neutronRateInput.value = String(DEFAULT_NEUTRON_SPAWN_RATE);
   neutronInfo.textContent = "Neutrons: 0 / " + MAX_NEUTRONS;
   simulateButton.disabled = true;
-  engineStatus.textContent = "Loading neutron cross-section data…";
-  loadCrossSectionGrid().then(() => {
+  engineStatus.textContent = "Loading neutron cross-section and fission data…";
+  Promise.all([loadCrossSectionGrid(), loadFissileInteractionTables()]).then(() => {
     simulateButton.disabled = false;
-    engineStatus.textContent = "Cross-section table ready (" + crossSectionEnergies.length + " energy points).";
+    engineStatus.textContent = "Neutron tables ready (" + crossSectionEnergies.length + " cross-section energy points).";
   }).catch((error) => {
-    engineStatus.textContent = "Neutron cross-section loading failed: " + error.message;
+    engineStatus.textContent = "Neutron data loading failed: " + error.message;
     simulateButton.disabled = true;
   });
   flowDirectionValue.textContent = FLOW_DIRECTIONS[Number(flowDirectionInput.value)];

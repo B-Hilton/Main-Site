@@ -14,8 +14,14 @@ permalink: /projects/webgl-reactor/
   <strong>Simulate</strong>.
   Flow direction includes Through, which cools each water, air, and sodium cell toward
   300 K by the flow fraction each physics step without shifting heat between cells.
-  Neutrons spawn from U235 and Pu-239 cells every fourth physics step. Cross sections
-  determine interaction probabilities along each neutron path. Water neutrons scatter
+  Cross sections determine whether an interaction occurs along each neutron path.
+  U235 and Pu-239 then choose fission, capture, or elastic scattering using their
+  supplied energy-dependent probabilities. Fission releases 201 MeV for U235 or
+  210 MeV for Pu-239 and emits an integer number of neutrons sampled by unbiased
+  rounding of the supplied energy-dependent mean. Fission neutrons have random
+  planar directions and positive energies with a 2 MeV mean and 1.6 MeV standard
+  deviation. Fissile elastic scattering randomizes direction and removes 0.8% of KE.
+  Water neutrons scatter
   elastically and retain a normal-like sampled fraction of 0–100% of their kinetic energy
   (mean 50%); air retains 75.8–100% (mean 87.9%); sodium retains 84–100% (mean 92%).
   Below 0.025 eV, water has a 2% capture chance and air has a 14% capture chance per
@@ -124,7 +130,7 @@ permalink: /projects/webgl-reactor/
         min="0"
         max="1000"
         step="1"
-        value="20"
+        value="0"
         inputmode="numeric"
         style="display: block; width: 100%; margin: 0.4rem 0 0.65rem;"
       >
@@ -187,13 +193,15 @@ permalink: /projects/webgl-reactor/
   Cross-Section Multiplier scales every material cross section before
   interaction probabilities are calculated. Steps/Frame sets the
   number of physics steps per display frame, from 0 to 100.
-  The Neutrons/sec control accumulates its rate between spawn checks.
-  Spawn checks run every fourth physics step and choose random cells containing
-  U235 or Pu-239; the live-particle cap is 4,096. Neutron energy is sampled
-  uniformly from 1 eV to 10 MeV and sets its velocity. Absorption is sampled
-  from the supplied macroscopic cross sections. The compact table uses a 2% adaptive error target and
-  logarithmic hash lookup. Absorption deposits a 500 W impulse for one physics
-  step; fission is not implemented. Neutrons are not drawn.
+  The Neutrons/sec control defaults to 0 and accumulates its rate between spawn
+  checks, which run every fourth physics step and choose random cells containing
+  U235 or Pu-239. Externally spawned neutron energies remain uniform from 1 eV to
+  10 MeV. Fission neutron counts use unbiased rounding of the supplied mean; fission
+  neutron energies are sampled from a precomputed positive distribution. Fission
+  adds a one-step heat impulse scaled so a U235 fission matches the former 500 W
+  neutron impulse; Pu-239 heat scales with its 210 MeV release. Captures and other
+  non-fission interactions add no heat. The compact total-cross-section table uses
+  a 2% adaptive error target and logarithmic hash lookup. Neutrons are not drawn.
   Exported/imported material grids preserve all hexadecimal IDs. New fluid
   entering the grid is 300 K; heat leaving the outlet is shown as thermal power
   at 40% efficiency. Static edge materials exchange heat with 300 K surroundings.
