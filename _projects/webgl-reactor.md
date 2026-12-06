@@ -1,6 +1,6 @@
 ---
 layout: page
-title: WebGL Reactor
+title: "Promptly: A web-based educational nuclear reactor simulation."
 description: A 2D WebGL heat simulation with a brush-based material editor.
 img: assets/img/no_image.png
 importance: 5
