@@ -40,7 +40,16 @@ My work with the BYU chapter includes educational outreach, scientific demonstra
     </div>
 </div>
 <div class="caption">
-    I started out by using a python library called fissionmunk for its simplicity, but it was too simple. I then decided to build my own interaction handler using actual neutron cross-section data from the NNDC's EDNF library. That was a <i>much</i> bigger step up in complexity than I had expected.
+    I started out by using a python library called fissionmunk for its simplicity, but it was too simple. I then decided to build my own interaction handler using actual neutron cross-section data from the NNDC's EDNF library. That was a <i>much</i> bigger step up in complexity than I had expected. This continued for half a dozen iterations until it eventually became the idea for my Webgl Reactor Sim, [Promptly]({% link _projects/webgl-reactor.md %}).
+</div>
+
+<div class="row justify-content-sm-center">
+    <div class="col-sm-8 mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/past_projects/supercriticality.gif" title="Early testing of supercriticality on WebGL Reactor" class="img-fluid rounded z-depth-1" %}
+    </div>
+</div>
+<div class="caption">
+    Early testing of supercriticality on WebGL Reactor
 </div>
 
 <div class="row justify-content-sm-center">
