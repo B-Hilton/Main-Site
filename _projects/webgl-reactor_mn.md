@@ -1,6 +1,6 @@
 ---
 layout: page
-title: WebGL Reactor
+title: "Promptly: Вэб сургалтын цөмийн реакторын симуляци"
 description: "Бийрээр материал сонгон зурдаг 2D WebGL дулааны симуляци."
 img: assets/img/no_image.png
 importance: 5

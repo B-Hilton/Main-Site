@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Other STEM
+title: "Бусад STEM төслүүд"
 description: "Жижиг хэмжээний STEM төсөл, туршлагуудын цуглуулга"
 img: assets/img/past_projects/rocketry_team_2021.jpg
 importance: 4

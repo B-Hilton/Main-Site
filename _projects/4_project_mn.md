@@ -1,6 +1,6 @@
 ---
 layout: page
-title: HV research
+title: "Гадаргуугийн долгионы хурдасгуурын судалгаа"
 description: "Протон эмчилгээнд зориулсан гадаргуугийн долгионы хурдасгуур"
 img: /assets/img/past_projects/cover.jpg
 importance: 3

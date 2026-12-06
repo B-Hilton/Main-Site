@@ -1,7 +1,7 @@
 ---
 layout: cv
 permalink: /mn/cv/
-title: CV
+title: Намтар
 nav: false
 nav_order: 5
 cv_pdf: https://b-hilton.github.io/assets/pdf/Hilton_resume_MN.pdf

@@ -1,6 +1,6 @@
 ---
 layout: page
-title: BYU Physics
+title: "BYU-ийн физикийн тэнхим"
 description: "Вакуумын техникчээр ажилласан туршлага"
 img: assets/img/past_projects/pump_repair.jpeg
 importance: 1

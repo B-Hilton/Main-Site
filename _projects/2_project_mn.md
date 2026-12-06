@@ -1,6 +1,6 @@
 ---
 layout: page
-title: American Nuclear Society
+title: "Америкийн Цөмийн Нийгэмлэг"
 description: "BYU-ийн оюутны салбарт симуляци, үзүүлэн бүтээх"
 img: assets/img/past_projects/ANS_page_logo.jpg
 importance: 2

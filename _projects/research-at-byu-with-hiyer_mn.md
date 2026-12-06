@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Research at BYU with HIYER
+title: "HIYER-ийн хүрээнд BYU-д хийсэн судалгаа"
 description: "BYU-ийн HIYER хөтөлбөрийн хүрээнд түлшний бүрээсний материалын термофизикийн хэмжилт"
 img: assets/img/past_projects/hiyer_week6_samples.webp
 importance: 3
