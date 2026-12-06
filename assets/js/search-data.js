@@ -421,8 +421,8 @@ ninja.data = [{
           description: "Life as a vacuum technician",
           section: "Projects",handler: () => {
               window.location.href = "/projects/1_project/";
-            },},{id: "projects-byu-physics",
-          title: 'BYU Physics',
+            },},{id: "projects-byu-ийн-физикийн-тэнхим",
+          title: 'BYU-ийн физикийн тэнхим',
           description: "Вакуумын техникчээр ажилласан туршлага",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/1_project/";
@@ -431,8 +431,8 @@ ninja.data = [{
           description: "Building Simulations and Demos for the BYU student chapter",
           section: "Projects",handler: () => {
               window.location.href = "/projects/2_project/";
-            },},{id: "projects-american-nuclear-society",
-          title: 'American Nuclear Society',
+            },},{id: "projects-америкийн-цөмийн-нийгэмлэг",
+          title: 'Америкийн Цөмийн Нийгэмлэг',
           description: "BYU-ийн оюутны салбарт симуляци, үзүүлэн бүтээх",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/2_project/";
@@ -441,8 +441,8 @@ ninja.data = [{
           description: "Surface wakefield acceleration for proton therapy",
           section: "Projects",handler: () => {
               window.location.href = "/projects/4_project/";
-            },},{id: "projects-hv-research",
-          title: 'HV research',
+            },},{id: "projects-гадаргуугийн-долгионы-хурдасгуурын-судалгаа",
+          title: 'Гадаргуугийн долгионы хурдасгуурын судалгаа',
           description: "Протон эмчилгээнд зориулсан гадаргуугийн долгионы хурдасгуур",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/4_project/";
@@ -451,8 +451,8 @@ ninja.data = [{
           description: "A collection of smaller STEM projects and experiences",
           section: "Projects",handler: () => {
               window.location.href = "/projects/5_project/";
-            },},{id: "projects-other-stem",
-          title: 'Other STEM',
+            },},{id: "projects-бусад-stem-төслүүд",
+          title: 'Бусад STEM төслүүд',
           description: "Жижиг хэмжээний STEM төсөл, туршлагуудын цуглуулга",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/5_project/";
@@ -461,8 +461,8 @@ ninja.data = [{
           description: "Thermophysical measurements of fuel-cladding materials through the HIYER research program",
           section: "Projects",handler: () => {
               window.location.href = "/projects/research-at-byu-with-hiyer/";
-            },},{id: "projects-research-at-byu-with-hiyer",
-          title: 'Research at BYU with HIYER',
+            },},{id: "projects-hiyer-ийн-хүрээнд-byu-д-хийсэн-судалгаа",
+          title: 'HIYER-ийн хүрээнд BYU-д хийсэн судалгаа',
           description: "BYU-ийн HIYER хөтөлбөрийн хүрээнд түлшний бүрээсний материалын термофизикийн хэмжилт",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/research-at-byu-with-hiyer/";
@@ -471,8 +471,8 @@ ninja.data = [{
           description: "A 2D WebGL heat simulation with a brush-based material editor.",
           section: "Projects",handler: () => {
               window.location.href = "/projects/webgl-reactor/";
-            },},{id: "projects-webgl-reactor",
-          title: 'WebGL Reactor',
+            },},{id: "projects-promptly-вэб-сургалтын-цөмийн-реакторын-симуляци",
+          title: 'Promptly: Вэб сургалтын цөмийн реакторын симуляци',
           description: "Бийрээр материал сонгон зурдаг 2D WebGL дулааны симуляци.",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/webgl-reactor/";
