@@ -10,6 +10,7 @@ lang: mn
 translation_url: /projects/webgl-reactor/
 ---
 
+
 <p>
   Жишээ загвар сонгох эсвэл торон дээр материалын байрлалыг зураад Simulate товчийг дарна уу.
   Урсгалын чиглэлд Through горим багтдаг бөгөөд физикийн алхам бүрд ус, агаар, натрийн эсүүдийг урсгалын хурдаас хамаарсан хэмжээгээр 300 K рүү хөргөнө. Эсүүдийн хооронд дулаан шилжихгүй.
@@ -50,7 +51,22 @@ translation_url: /projects/webgl-reactor/
         <option value="10">9Be</option>
         <option value="11">Zircaloy</option>
         <option value="12">Graphite</option>
+        <option value="13">LEU (5% U-235)</option>
+        <option value="14">HALEU (19.75% U-235)</option>
       </select>
+
+      <label for="webgl-reactor-control-rod-mode"><strong>Control Rod Drawing</strong></label>
+      <select id="webgl-reactor-control-rod-mode" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
+        <option value="none">None (draw base material)</option>
+        <option value="moves-up">Moves up</option>
+        <option value="moves-down">Moves down</option>
+        <option value="moves-right">Moves right</option>
+        <option value="moves-left">Moves left</option>
+        <option value="drum-4x4">4×4 control drum</option>
+        <option value="drum-6x6">6×6 control drum</option>
+        <option value="drum-8x8">8×8 control drum</option>
+      </select>
+      <p style="margin: -0.4rem 0 0.75rem;">Directional modes paint movable masks. Drum modes place one drum at the clicked cell; Up/Down rotates every drum and moves directional rods.</p>
 
       <label for="webgl-reactor-example-design"><strong>Example Design</strong></label>
       <select id="webgl-reactor-example-design" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
@@ -85,11 +101,23 @@ translation_url: /projects/webgl-reactor/
         aria-describedby="webgl-reactor-grid-file-status"
         style="display: block; width: 100%; margin: 0.35rem 0 0.5rem;"
       >
+      <p style="margin-top: 0.35rem;">TXT files store the base grid followed by four 200 × 200 masks in Up, Down, Right, Left order, then one control_drum{size,rotation,material1,material2,x,y} line per drum.</p>
       <p id="webgl-reactor-grid-file-status" role="status" aria-live="polite"></p>
       <button type="button" id="webgl-reactor-simulate">Simulate</button>
     </aside>
 
     <aside id="webgl-reactor-simulation-controls" style="min-width: 0;" hidden>
+      <label for="webgl-reactor-view"><strong>View: <output id="webgl-reactor-view-value">Thermal</output></strong></label>
+      <input
+        id="webgl-reactor-view"
+        type="range"
+        min="1"
+        max="2"
+        step="1"
+        value="2"
+        aria-valuetext="Thermal"
+        style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;"
+      >
       <label for="webgl-reactor-neutron-rate"><strong>Neutrons/sec</strong></label>
       <input
         id="webgl-reactor-neutron-rate"
@@ -102,6 +130,16 @@ translation_url: /projects/webgl-reactor/
         style="display: block; width: 100%; margin: 0.4rem 0 0.65rem;"
       >
       <p id="webgl-reactor-neutron-info">Neutrons: 0 / 4096</p>
+      <label for="webgl-reactor-cross-section-multiplier"><strong>Universal Cross-Section Multiplier</strong></label>
+      <input
+        id="webgl-reactor-cross-section-multiplier"
+        type="number"
+        min="0"
+        step="any"
+        value="0.04"
+        inputmode="decimal"
+        style="display: block; width: 100%; margin: 0.4rem 0 0.65rem;"
+      >
       <p id="webgl-reactor-boundary-deleted-average" role="status" aria-live="polite">Boundary deletions (8-step avg): 0.00 / physics step</p>
       <button type="button" id="webgl-reactor-toggle" aria-pressed="true">Pause</button>
       <p id="webgl-reactor-status" role="status" aria-live="polite">Playing · 0.00 s</p>

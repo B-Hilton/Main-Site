@@ -1,6 +1,7 @@
 ---
 layout: page
 title: projects
+title_mn: Төслүүд
 permalink: /projects/
 description: A collection of fun things I have worked on
 nav: true
