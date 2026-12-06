@@ -12,8 +12,9 @@ permalink: /projects/webgl-reactor/
 <p>
   Choose an example design or draw a material layout on the grid, then press
   <strong>Simulate</strong>.
-  Flow direction includes Through, which cools each water, air, and sodium cell toward
-  300 K by the flow fraction each physics step without shifting heat between cells.
+  Dynamic materials use fixed through-flow cooling: water, air, and sodium each
+  cool toward 300 K by the selected flow fraction every physics step, without
+  shifting heat between cells. Their thermal conductivity is multiplied by four.
   Cross sections determine whether an interaction occurs along each neutron path.
   U235, Pu-239, LEU, and HALEU then choose fission, capture, or elastic scattering
   using their supplied energy-dependent probabilities. LEU and HALEU use precomputed
@@ -91,12 +92,12 @@ permalink: /projects/webgl-reactor/
       <label for="webgl-reactor-example-design"><strong>Example Design</strong></label>
       <select id="webgl-reactor-example-design" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
         <option value="">Choose an example…</option>
-        <option value="{{ '/examples/rbmk_200x200.txt' | relative_url }}" data-flow-direction="0">RBMK</option>
-        <option value="{{ '/examples/ap1000_200x200.txt' | relative_url }}" data-flow-direction="0">AP1000</option>
-        <option value="{{ '/examples/chicago_pile_1_200x200.txt' | relative_url }}" data-flow-direction="0">Chicago Pile-1</option>
-        <option value="{{ '/examples/uss_nautilus_200x200.txt' | relative_url }}" data-flow-direction="0">USS Nautilus</option>
-        <option value="{{ '/examples/pluto_tory_200x200.txt' | relative_url }}" data-flow-direction="4">Pluto Tory</option>
-        <option value="{{ '/examples/nerva_200x200.txt' | relative_url }}" data-flow-direction="4">NERVA</option>
+        <option value="{{ '/examples/rbmk_200x200.txt' | relative_url }}">RBMK</option>
+        <option value="{{ '/examples/ap1000_200x200.txt' | relative_url }}">AP1000</option>
+        <option value="{{ '/examples/chicago_pile_1_200x200.txt' | relative_url }}">Chicago Pile-1</option>
+        <option value="{{ '/examples/uss_nautilus_200x200.txt' | relative_url }}">USS Nautilus</option>
+        <option value="{{ '/examples/pluto_tory_200x200.txt' | relative_url }}">Pluto Tory</option>
+        <option value="{{ '/examples/nerva_200x200.txt' | relative_url }}">NERVA</option>
         <option value="{{ '/examples/blank_vacuum_200x200.txt' | relative_url }}">Blank grid: Vacuum</option>
         <option value="{{ '/examples/blank_concrete_200x200.txt' | relative_url }}">Blank grid: Concrete</option>
         <option value="{{ '/examples/blank_water_200x200.txt' | relative_url }}">Blank grid: Water</option>
@@ -169,9 +170,7 @@ permalink: /projects/webgl-reactor/
     </aside>
 
     <aside id="webgl-reactor-flow-controls" style="min-width: 0;">
-      <label for="webgl-reactor-flow-direction"><strong>Flow Direction: <output id="webgl-reactor-flow-direction-value">Up</output></strong></label>
-      <input id="webgl-reactor-flow-direction" type="range" min="0" max="4" step="1" value="0" aria-valuetext="Up" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
-      <label for="webgl-reactor-flow-speed"><strong>Flow Speed: <output id="webgl-reactor-flow-speed-value">0.0 m/s</output></strong></label>
+      <label for="webgl-reactor-flow-speed"><strong>Through-Flow Speed: <output id="webgl-reactor-flow-speed-value">0.0 m/s</output></strong></label>
       <input id="webgl-reactor-flow-speed" type="range" min="0" max="4" step="0.1" value="0" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
       <label for="webgl-reactor-heat-transport"><strong>Universal Heat Transport Multiplier</strong></label>
       <input
@@ -202,9 +201,11 @@ permalink: /projects/webgl-reactor/
   200 × 200 text grid using one character per cell from 0–9, A–Z, then a–z, with
   the top row first; 0 is vacuum. IDs F–z are reserved and currently simulate as
   insulating cells with concrete heat capacity. Concrete, steel, U235, LEU, HALEU,
-  Cd-113, Pb-208, and Pu-239 are static; water, air, and Na-23 flow at the selected speed and
-  direction. LEU and HALEU use pure U235's thermal properties. The universal heat transport multiplier scales
-  conduction, boundary heat loss, and fluid advection. The Universal
+  Cd-113, Pb-208, and Pu-239 are static; water, air, and Na-23 use fixed through-flow
+  cooling at the selected speed, with no in-plane heat shifting. Their thermal
+  conductivities are four times the supplied base values. LEU and HALEU use pure
+  U235's thermal properties. The universal heat transport multiplier scales
+  conduction, boundary heat loss, and through-flow cooling. The Universal
   Cross-Section Multiplier defaults to 0.04 and scales every material cross section
   before interaction probabilities are calculated. Steps/Frame sets the
   number of physics steps per display frame, from 0 to 100.

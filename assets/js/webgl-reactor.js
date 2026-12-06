@@ -8,13 +8,13 @@
     { name: "Vacuum", conductivity: 0, volumetricHeatCapacity: 0 },
     { name: "Concrete", conductivity: 1.4, volumetricHeatCapacity: 2300 * 880 },
     { name: "Steel", conductivity: 54, volumetricHeatCapacity: 7850 * 465 },
-    { name: "Water", conductivity: 0.61, volumetricHeatCapacity: 996.7 * 4179.7 },
-    { name: "Air", conductivity: 0.02624, volumetricHeatCapacity: 1.1774 * 1005.7 },
+    { name: "Water", conductivity: 2.44, volumetricHeatCapacity: 996.7 * 4179.7 },
+    { name: "Air", conductivity: 0.10496, volumetricHeatCapacity: 1.1774 * 1005.7 },
     { name: "Pure U235", conductivity: 27.5, volumetricHeatCapacity: 18730 * 116 },
     { name: "Cadmium-113", conductivity: 96.9, volumetricHeatCapacity: 8650 * 231 },
     { name: "Lead-208", conductivity: 35.3, volumetricHeatCapacity: 11310 * 129 },
     { name: "Plutonium-239", conductivity: 6.74, volumetricHeatCapacity: 19840 * 140 },
-    { name: "Sodium-23", conductivity: 141, volumetricHeatCapacity: 971 * 1386 },
+    { name: "Sodium-23", conductivity: 564, volumetricHeatCapacity: 971 * 1386 },
     // Representative bulk densities: Be 1850, Zircaloy-4 6560, nuclear graphite 1800 kg/m³.
     { name: "Beryllium-9", conductivity: 150, volumetricHeatCapacity: 1850 * 2100 },
     { name: "Zircaloy", conductivity: 16, volumetricHeatCapacity: 6560 * 310 },
@@ -171,7 +171,6 @@
 
 
   const THERMAL_EFFICIENCY = 0.4;
-  const FLOW_DIRECTIONS = ["Up", "Down", "Right", "Left", "Through"];
   const reactorScriptUrl = document.currentScript?.src;
   const REACTOR_DATA_DIRECTORY = reactorScriptUrl
     ? new URL("../data/", reactorScriptUrl)
@@ -185,8 +184,6 @@
   const simulationViewInput = document.getElementById("webgl-reactor-view");
   const simulationViewValue = document.getElementById("webgl-reactor-view-value");
   const boundaryDeletedAverage = document.getElementById("webgl-reactor-boundary-deleted-average");
-  const flowDirectionInput = document.getElementById("webgl-reactor-flow-direction");
-  const flowDirectionValue = document.getElementById("webgl-reactor-flow-direction-value");
   const flowSpeedInput = document.getElementById("webgl-reactor-flow-speed");
   const flowSpeedValue = document.getElementById("webgl-reactor-flow-speed-value");
   const heatTransportInput = document.getElementById("webgl-reactor-heat-transport");
@@ -220,8 +217,6 @@
     !simulationViewInput ||
     !simulationViewValue ||
     !boundaryDeletedAverage ||
-    !flowDirectionInput ||
-    !flowDirectionValue ||
     !flowSpeedInput ||
     !flowSpeedValue ||
     !heatTransportInput ||
@@ -265,7 +260,6 @@
     editButton.disabled = true;
     neutronRateInput.disabled = true;
     simulationViewInput.disabled = true;
-    flowDirectionInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
     stepsPerFrameInput.disabled = true;
@@ -283,7 +277,6 @@
     editButton.disabled = true;
     neutronRateInput.disabled = true;
     simulationViewInput.disabled = true;
-    flowDirectionInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
     stepsPerFrameInput.disabled = true;
@@ -312,7 +305,6 @@ uniform float u_cellEdge;
 uniform float u_cellVolume;
 uniform float u_diffusionStep;
 uniform float u_powerToTemperatureScale;
-uniform int u_flowDirection;
 uniform float u_flowSpeed;
 uniform float u_heatTransportMultiplier;
 
@@ -322,13 +314,13 @@ layout(location = 1) out float nextSodiumTemperature;
 float conductivity(uint material) {
   if (material == 1u) return 1.4;
   if (material == 2u) return 54.0;
-  if (material == 3u) return 0.61;
-  if (material == 4u) return 0.02624;
+  if (material == 3u) return 2.44;
+  if (material == 4u) return 0.10496;
   if (material == 5u) return 27.5;
   if (material == 6u) return 96.9;
   if (material == 7u) return 35.3;
   if (material == 8u) return 6.74;
-  if (material == 9u) return 141.0;
+  if (material == 9u) return 564.0;
   if (material == 10u) return 150.0;
   if (material == 11u) return 16.0;
   if (material == 12u) return 110.0;
@@ -354,54 +346,23 @@ float volumetricHeatCapacity(uint material) {
   return 2300.0 * 880.0;
 }
 
-ivec2 flowSourceCell(ivec2 cell) {
-  if (u_flowDirection == 0) return cell + ivec2(0, -1);
-  if (u_flowDirection == 1) return cell + ivec2(0, 1);
-  if (u_flowDirection == 2) return cell + ivec2(-1, 0);
-  return cell + ivec2(1, 0);
-}
-
-bool insideGrid(ivec2 cell) {
-  return cell.x >= 0 && cell.y >= 0 && cell.x < u_gridSize && cell.y < u_gridSize;
-}
-
 vec4 flowStateAt(ivec2 cell) {
   vec4 currentState = texelFetch(u_previous, cell, 0);
   if (u_flowSpeed <= 0.0) return currentState;
-  if (u_flowDirection == 4) {
-    uint material = texelFetch(u_materials, cell, 0).r;
-    if (material == 3u && currentState.g > 300.0) {
-      currentState.g = mix(currentState.g, 300.0, u_flowSpeed);
-    } else if (material == 4u && currentState.b > 300.0) {
-      currentState.b = mix(currentState.b, 300.0, u_flowSpeed);
-    }
-    return currentState;
+  uint material = texelFetch(u_materials, cell, 0).r;
+  if (material == 3u && currentState.g > 300.0) {
+    currentState.g = mix(currentState.g, 300.0, u_flowSpeed);
+  } else if (material == 4u && currentState.b > 300.0) {
+    currentState.b = mix(currentState.b, 300.0, u_flowSpeed);
   }
-
-  ivec2 sourceCell = flowSourceCell(cell);
-  vec4 upstreamState = insideGrid(sourceCell)
-    ? texelFetch(u_previous, sourceCell, 0)
-    : vec4(300.0, 300.0, 300.0, 0.0);
-  return vec4(
-    currentState.r,
-    mix(currentState.g, upstreamState.g, u_flowSpeed),
-    mix(currentState.b, upstreamState.b, u_flowSpeed),
-    currentState.a
-  );
+  return currentState;
 }
 
 float sodiumFlowAt(ivec2 cell) {
   float currentTemperature = texelFetch(u_sodiumPrevious, cell, 0).r;
   if (u_flowSpeed <= 0.0) return currentTemperature;
-  if (u_flowDirection == 4) {
-    return texelFetch(u_materials, cell, 0).r == 9u && currentTemperature > 300.0
-      ? mix(currentTemperature, 300.0, u_flowSpeed) : currentTemperature;
-  }
-  ivec2 sourceCell = flowSourceCell(cell);
-  float upstreamTemperature = insideGrid(sourceCell)
-    ? texelFetch(u_sodiumPrevious, sourceCell, 0).r
-    : 300.0;
-  return mix(currentTemperature, upstreamTemperature, u_flowSpeed);
+  return texelFetch(u_materials, cell, 0).r == 9u && currentTemperature > 300.0
+    ? mix(currentTemperature, 300.0, u_flowSpeed) : currentTemperature;
 }
 
 float temperatureFor(uint material, vec4 state, ivec2 cell) {
@@ -466,35 +427,16 @@ void main() {
 
   float localExpelledEnergy = 0.0;
   if (u_flowSpeed > 0.0) {
-    if (u_flowDirection == 4) {
-      if (material == 3u) {
-        localExpelledEnergy = u_flowSpeed * max(previousState.g - 300.0, 0.0) *
-          volumetricHeatCapacity(3u) * u_cellVolume;
-      } else if (material == 4u) {
-        localExpelledEnergy = u_flowSpeed * max(previousState.b - 300.0, 0.0) *
-          volumetricHeatCapacity(4u) * u_cellVolume;
-      } else if (material == 9u) {
-        float sodiumBeforeCooling = texelFetch(u_sodiumPrevious, cell, 0).r;
-        localExpelledEnergy = u_flowSpeed * max(sodiumBeforeCooling - 300.0, 0.0) *
-          volumetricHeatCapacity(9u) * u_cellVolume;
-      }
-    } else {
-      bool isOutletCell =
-        (u_flowDirection == 0 && cell.y == u_gridSize - 1) ||
-        (u_flowDirection == 1 && cell.y == 0) ||
-        (u_flowDirection == 2 && cell.x == u_gridSize - 1) ||
-        (u_flowDirection == 3 && cell.x == 0);
-      if (isOutletCell && material == 3u) {
-        localExpelledEnergy = u_flowSpeed * max(previousState.g - 300.0, 0.0) *
-          volumetricHeatCapacity(3u) * u_cellVolume;
-      } else if (isOutletCell && material == 4u) {
-        localExpelledEnergy = u_flowSpeed * max(previousState.b - 300.0, 0.0) *
-          volumetricHeatCapacity(4u) * u_cellVolume;
-      } else if (isOutletCell && material == 9u) {
-        float sodiumAtOutlet = texelFetch(u_sodiumPrevious, cell, 0).r;
-        localExpelledEnergy = u_flowSpeed * max(sodiumAtOutlet - 300.0, 0.0) *
-          volumetricHeatCapacity(9u) * u_cellVolume;
-      }
+    if (material == 3u) {
+      localExpelledEnergy = u_flowSpeed * max(previousState.g - 300.0, 0.0) *
+        volumetricHeatCapacity(3u) * u_cellVolume;
+    } else if (material == 4u) {
+      localExpelledEnergy = u_flowSpeed * max(previousState.b - 300.0, 0.0) *
+        volumetricHeatCapacity(4u) * u_cellVolume;
+    } else if (material == 9u) {
+      float sodiumBeforeCooling = texelFetch(u_sodiumPrevious, cell, 0).r;
+      localExpelledEnergy = u_flowSpeed * max(sodiumBeforeCooling - 300.0, 0.0) *
+        volumetricHeatCapacity(9u) * u_cellVolume;
     }
   }
   float cumulativeExpelledEnergy = previousState.a + localExpelledEnergy;
@@ -933,7 +875,6 @@ void main() {
     editButton.disabled = true;
     neutronRateInput.disabled = true;
     simulationViewInput.disabled = true;
-    flowDirectionInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
     stepsPerFrameInput.disabled = true;
@@ -951,7 +892,6 @@ void main() {
     cellEdge: gl.getUniformLocation(heatProgram, "u_cellEdge"),
     diffusionStep: gl.getUniformLocation(heatProgram, "u_diffusionStep"),
     materials: gl.getUniformLocation(heatProgram, "u_materials"),
-    flowDirection: gl.getUniformLocation(heatProgram, "u_flowDirection"),
     flowSpeed: gl.getUniformLocation(heatProgram, "u_flowSpeed"),
     heatTransportMultiplier: gl.getUniformLocation(heatProgram, "u_heatTransportMultiplier"),
     cellVolume: gl.getUniformLocation(heatProgram, "u_cellVolume"),
@@ -1607,7 +1547,6 @@ void main() {
     gl.uniform1i(heatUniforms.gridSize, gridSize);
     gl.uniform1f(heatUniforms.cellEdge, cellEdge);
     gl.uniform1f(heatUniforms.diffusionStep, diffusionStep);
-    gl.uniform1i(heatUniforms.flowDirection, Number(flowDirectionInput.value));
     const flowSpeedMetersPerSecond = Number(flowSpeedInput.value);
     const baseFlowFraction = Math.min(
       1,
@@ -2055,12 +1994,6 @@ void main() {
     render();
   }
 
-  flowDirectionInput.addEventListener("input", () => {
-    const direction = Math.max(0, Math.min(FLOW_DIRECTIONS.length - 1, Number(flowDirectionInput.value)));
-    flowDirectionInput.value = String(direction);
-    flowDirectionValue.textContent = FLOW_DIRECTIONS[direction];
-    flowDirectionInput.setAttribute("aria-valuetext", FLOW_DIRECTIONS[direction]);
-  });
   flowSpeedInput.addEventListener("input", () => {
     const speed = Math.max(0, Math.min(MAX_FLOW_SPEED_METERS_PER_SECOND, Number(flowSpeedInput.value)));
     flowSpeedInput.value = String(speed);
@@ -2132,11 +2065,6 @@ void main() {
       const importedGrid = parseGridText(await response.text());
       applyImportedGrid(importedGrid);
       gridFileStatus.textContent = "Loaded the " + exampleName + " example.";
-      const defaultFlowDirection = exampleDesignInput.selectedOptions[0]?.dataset.flowDirection;
-      if (defaultFlowDirection !== undefined) {
-        flowDirectionInput.value = defaultFlowDirection;
-        flowDirectionInput.dispatchEvent(new Event("input"));
-      }
     } catch (error) {
       gridFileStatus.textContent = "Example load failed: " + error.message;
     } finally {
@@ -2229,8 +2157,6 @@ void main() {
     engineStatus.textContent = "Neutron data loading failed: " + error.message;
     simulateButton.disabled = true;
   });
-  flowDirectionValue.textContent = FLOW_DIRECTIONS[Number(flowDirectionInput.value)];
-  flowDirectionInput.setAttribute("aria-valuetext", flowDirectionValue.textContent);
   flowSpeedValue.textContent = `${Number(flowSpeedInput.value).toFixed(1)} m/s`;
   stepsPerFrameValue.textContent = stepsPerFrameInput.value;
   setBrushSize(brushInput.value);
