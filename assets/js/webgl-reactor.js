@@ -51,6 +51,8 @@
   const ENERGY_RETENTION_LUT_SIZE = 256;
   const FISSION_ENERGY_LUT_SIZE = 2048;
   const MAX_FISSION_EVENTS_PER_FRAME = 2048;
+  const MAX_CONTROL_FUEL_RODS = 10;
+  const CONTROL_FUEL_ROD_LENGTH = 40;
   const MAX_SCATTERS_PER_NEUTRON_STEP = 64;
   const POISON_GRID_SIZE = 50;
   const POISON_SOURCE_BLOCK_SIZE = 4;
@@ -626,15 +628,22 @@ void main() {
   let cellEdge = PLATE_SIZE / gridSize;
   materialIds = new Uint8Array(gridSize * gridSize);
   const baseMaterialIds = new Uint8Array(gridSize * gridSize);
-  const controlRodMasks = Array.from({ length: 4 }, () => new Uint8Array(gridSize * gridSize));
-  const controlRodOffsetX = [0, 0, 0, 0];
-  const controlRodOffsetY = [0, 0, 0, 0];
+  const controlRodMasks = Array.from({ length: 2 }, () => new Uint8Array(gridSize * gridSize));
+  const controlRodOffsetX = [0, 0];
+  const controlRodOffsetY = [0, 0];
   const controlDrums = [];
+  const controlFuelRods = [];
   const composedMaterialIds = new Uint8Array(gridSize * gridSize);
   const CONTROL_ROD_REPEAT_INTERVAL_MS = 200;
-  const CONTROL_ROD_DIRECTIONS = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  const CONTROL_ROD_DIRECTIONS = [[0, 1], [1, 0]];
+  const CONTROL_FUEL_ROD_KEYS = [
+    ["Digit1", "KeyQ"], ["Digit2", "KeyW"], ["Digit3", "KeyE"],
+    ["Digit4", "KeyR"], ["Digit5", "KeyT"], ["Digit6", "KeyY"],
+    ["Digit7", "KeyU"], ["Digit8", "KeyI"], ["Digit9", "KeyO"],
+    ["Digit0", "KeyP"],
+  ];
   const DRUM_PATTERNS = {"4":[{"angle":0,"rows":[[0,1,2,0],[1,1,2,2],[1,1,2,2],[0,1,2,0]]},{"angle":30,"rows":[[0,2,2,0],[1,1,2,2],[1,1,2,2],[0,1,1,0]]},{"angle":60,"rows":[[0,2,2,0],[1,2,2,2],[1,1,1,2],[0,1,1,0]]},{"angle":90,"rows":[[0,2,2,0],[2,2,2,2],[1,1,1,1],[0,1,1,0]]},{"angle":120,"rows":[[0,2,2,0],[2,2,2,1],[2,1,1,1],[0,1,1,0]]},{"angle":150,"rows":[[0,2,2,0],[2,2,1,1],[2,2,1,1],[0,1,1,0]]},{"angle":180,"rows":[[0,2,1,0],[2,2,1,1],[2,2,1,1],[0,2,1,0]]},{"angle":210,"rows":[[0,1,1,0],[2,2,1,1],[2,2,1,1],[0,2,2,0]]},{"angle":240,"rows":[[0,1,1,0],[2,1,1,1],[2,2,2,1],[0,2,2,0]]},{"angle":270,"rows":[[0,1,1,0],[1,1,1,1],[2,2,2,2],[0,2,2,0]]},{"angle":300,"rows":[[0,1,1,0],[1,1,1,2],[1,2,2,2],[0,2,2,0]]},{"angle":330,"rows":[[0,1,1,0],[1,1,2,2],[1,1,2,2],[0,2,2,0]]}],"6":[{"angle":0,"rows":[[0,0,1,2,0,0],[0,1,1,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,2,2,0],[0,0,1,2,0,0]]},{"angle":15,"rows":[[0,0,2,2,0,0],[0,1,1,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,2,2,0],[0,0,1,1,0,0]]},{"angle":30,"rows":[[0,0,2,2,0,0],[0,1,2,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,1,2,0],[0,0,1,1,0,0]]},{"angle":45,"rows":[[0,0,2,2,0,0],[0,1,2,2,2,0],[1,1,2,2,2,2],[1,1,1,1,2,2],[0,1,1,1,2,0],[0,0,1,1,0,0]]},{"angle":60,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[1,1,2,2,2,2],[1,1,1,1,2,2],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":75,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[1,2,2,2,2,2],[1,1,1,1,1,2],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":90,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,2,2,2],[1,1,1,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":105,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,2,2,1],[2,1,1,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":120,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,2,1,1],[2,2,1,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":135,"rows":[[0,0,2,2,0,0],[0,2,2,2,2,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,1,1,1,1,0],[0,0,1,1,0,0]]},{"angle":150,"rows":[[0,0,2,2,0,0],[0,2,2,2,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,1,1,1,0],[0,0,1,1,0,0]]},{"angle":165,"rows":[[0,0,2,2,0,0],[0,2,2,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,1,1,0],[0,0,1,1,0,0]]},{"angle":180,"rows":[[0,0,2,1,0,0],[0,2,2,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,1,1,0],[0,0,2,1,0,0]]},{"angle":195,"rows":[[0,0,1,1,0,0],[0,2,2,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,1,1,0],[0,0,2,2,0,0]]},{"angle":210,"rows":[[0,0,1,1,0,0],[0,2,1,1,1,0],[2,2,2,1,1,1],[2,2,2,1,1,1],[0,2,2,2,1,0],[0,0,2,2,0,0]]},{"angle":225,"rows":[[0,0,1,1,0,0],[0,2,1,1,1,0],[2,2,1,1,1,1],[2,2,2,2,1,1],[0,2,2,2,1,0],[0,0,2,2,0,0]]},{"angle":240,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[2,2,1,1,1,1],[2,2,2,2,1,1],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":255,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[2,1,1,1,1,1],[2,2,2,2,2,1],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":270,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,1,1,1],[2,2,2,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":285,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,1,1,2],[1,2,2,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":300,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,1,2,2],[1,1,2,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":315,"rows":[[0,0,1,1,0,0],[0,1,1,1,1,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,2,2,2,2,0],[0,0,2,2,0,0]]},{"angle":330,"rows":[[0,0,1,1,0,0],[0,1,1,1,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,2,2,2,0],[0,0,2,2,0,0]]},{"angle":345,"rows":[[0,0,1,1,0,0],[0,1,1,2,2,0],[1,1,1,2,2,2],[1,1,1,2,2,2],[0,1,1,2,2,0],[0,0,2,2,0,0]]}],"8":[{"angle":0,"rows":[[0,0,0,1,2,0,0,0],[0,0,1,1,2,2,0,0],[0,1,1,1,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,2,2,2,0],[0,0,1,1,2,2,0,0],[0,0,0,1,2,0,0,0]]},{"angle":10,"rows":[[0,0,0,2,2,0,0,0],[0,0,1,1,2,2,0,0],[0,1,1,1,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,2,2,2,0],[0,0,1,1,2,2,0,0],[0,0,0,1,1,0,0,0]]},{"angle":20,"rows":[[0,0,0,2,2,0,0,0],[0,0,1,2,2,2,0,0],[0,1,1,2,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,1,2,2,0],[0,0,1,1,1,2,0,0],[0,0,0,1,1,0,0,0]]},{"angle":30,"rows":[[0,0,0,2,2,0,0,0],[0,0,1,2,2,2,0,0],[0,1,1,2,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,1,2,2,0],[0,0,1,1,1,2,0,0],[0,0,0,1,1,0,0,0]]},{"angle":40,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,1,1,2,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,1,2,2,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":50,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,1,2,2,2,2,2,0],[1,1,1,2,2,2,2,2],[1,1,1,1,1,2,2,2],[0,1,1,1,1,1,2,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":60,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[1,1,1,2,2,2,2,2],[1,1,1,1,1,2,2,2],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":70,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[1,1,1,2,2,2,2,2],[1,1,1,1,1,2,2,2],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":80,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[1,2,2,2,2,2,2,2],[1,1,1,1,1,1,1,2],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":90,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,2,2,2],[1,1,1,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":100,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,2,2,1],[2,1,1,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":110,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,1,1,1],[2,2,2,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":120,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,2,0],[2,2,2,2,2,1,1,1],[2,2,2,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":130,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,2,1,0],[2,2,2,2,2,1,1,1],[2,2,2,1,1,1,1,1],[0,2,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":140,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,2,0,0],[0,2,2,2,2,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":150,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,1,0,0],[0,2,2,2,2,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,1,1,1,1,0],[0,0,2,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":160,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,2,1,0,0],[0,2,2,2,2,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,1,1,1,1,0],[0,0,2,1,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":170,"rows":[[0,0,0,2,2,0,0,0],[0,0,2,2,1,1,0,0],[0,2,2,2,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,1,1,1,0],[0,0,2,2,1,1,0,0],[0,0,0,1,1,0,0,0]]},{"angle":180,"rows":[[0,0,0,2,1,0,0,0],[0,0,2,2,1,1,0,0],[0,2,2,2,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,1,1,1,0],[0,0,2,2,1,1,0,0],[0,0,0,2,1,0,0,0]]},{"angle":190,"rows":[[0,0,0,1,1,0,0,0],[0,0,2,2,1,1,0,0],[0,2,2,2,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,1,1,1,0],[0,0,2,2,1,1,0,0],[0,0,0,2,2,0,0,0]]},{"angle":200,"rows":[[0,0,0,1,1,0,0,0],[0,0,2,1,1,1,0,0],[0,2,2,1,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,2,1,1,0],[0,0,2,2,2,1,0,0],[0,0,0,2,2,0,0,0]]},{"angle":210,"rows":[[0,0,0,1,1,0,0,0],[0,0,2,1,1,1,0,0],[0,2,2,1,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,2,1,1,0],[0,0,2,2,2,1,0,0],[0,0,0,2,2,0,0,0]]},{"angle":220,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,2,2,1,1,1,1,0],[2,2,2,2,1,1,1,1],[2,2,2,2,1,1,1,1],[0,2,2,2,2,1,1,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":230,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,2,1,1,1,1,1,0],[2,2,2,1,1,1,1,1],[2,2,2,2,2,1,1,1],[0,2,2,2,2,2,1,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":240,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[2,2,2,1,1,1,1,1],[2,2,2,2,2,1,1,1],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":250,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[2,2,2,1,1,1,1,1],[2,2,2,2,2,1,1,1],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":260,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[2,1,1,1,1,1,1,1],[2,2,2,2,2,2,2,1],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":270,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,1,1,1],[2,2,2,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":280,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,1,1,2],[1,2,2,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":290,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,2,2,2],[1,1,1,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":300,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,1,0],[1,1,1,1,1,2,2,2],[1,1,1,2,2,2,2,2],[0,2,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":310,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,1,2,0],[1,1,1,1,1,2,2,2],[1,1,1,2,2,2,2,2],[0,1,2,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":320,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,1,0,0],[0,1,1,1,1,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,2,2,2,2,0],[0,0,2,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":330,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,2,0,0],[0,1,1,1,1,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,2,2,2,2,0],[0,0,1,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":340,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,1,2,0,0],[0,1,1,1,1,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,2,2,2,2,0],[0,0,1,2,2,2,0,0],[0,0,0,2,2,0,0,0]]},{"angle":350,"rows":[[0,0,0,1,1,0,0,0],[0,0,1,1,2,2,0,0],[0,1,1,1,2,2,2,0],[1,1,1,1,2,2,2,2],[1,1,1,1,2,2,2,2],[0,1,1,1,2,2,2,0],[0,0,1,1,2,2,0,0],[0,0,0,2,2,0,0,0]]}]};
-  const lastControlRodRepeatTime = { ArrowUp: -Infinity, ArrowDown: -Infinity };
+  const lastControlRodRepeatTime = Object.create(null);
   let stepSeconds = 0;
   let diffusionStep = 0;
   let phase = "drawing";
@@ -1024,6 +1033,17 @@ void main() {
       }
     }
 
+    for (const rod of controlFuelRods) {
+      for (let cellOffset = 0; cellOffset < CONTROL_FUEL_ROD_LENGTH; cellOffset++) {
+        const gridX = rod.initialX + rod.offsetX +
+          (rod.orientation === "horizontal" ? cellOffset : 0);
+        const gridY = rod.initialY + rod.offsetY -
+          (rod.orientation === "vertical" ? cellOffset : 0);
+        if (gridX < 0 || gridX >= gridSize || gridY < 0 || gridY >= gridSize) continue;
+        composedMaterialIds[gridY * gridSize + gridX] = rod.materialId;
+      }
+    }
+
     for (let index = 0; index < materialIds.length; index++) {
       const nextMaterialId = composedMaterialIds[index];
       if (materialIds[index] !== nextMaterialId) updateFissileCell(index, nextMaterialId);
@@ -1033,20 +1053,41 @@ void main() {
   function resetControlRodOffsets() {
     controlRodOffsetX.fill(0);
     controlRodOffsetY.fill(0);
+    for (const rod of controlFuelRods) {
+      rod.offsetX = 0;
+      rod.offsetY = 0;
+    }
   }
 
-  function moveControlRods(direction) {
-    for (let maskIndex = 0; maskIndex < controlRodMasks.length; maskIndex++) {
-      controlRodOffsetX[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][0] * direction;
-      controlRodOffsetY[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][1] * direction;
-    }
-    for (const drum of controlDrums) {
-      const patternCount = DRUM_PATTERNS[drum.size].length;
-      drum.rotationIndex = (drum.rotationIndex + direction + patternCount) % patternCount;
-    }
+  function applyControlRodMovement() {
     rebuildEffectiveMaterialGrid();
     uploadMaterialIds();
     render();
+  }
+
+  function moveControlRods(orientation, direction) {
+    const maskIndex = orientation === "vertical" ? 0 : 1;
+    controlRodOffsetX[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][0] * direction;
+    controlRodOffsetY[maskIndex] += CONTROL_ROD_DIRECTIONS[maskIndex][1] * direction;
+    if (orientation === "vertical") {
+      for (const drum of controlDrums) {
+        const patternCount = DRUM_PATTERNS[drum.size].length;
+        drum.rotationIndex = (drum.rotationIndex + direction + patternCount) % patternCount;
+      }
+    }
+    applyControlRodMovement();
+  }
+
+  function moveControlFuelRod(rod, direction) {
+    if (rod.orientation === "vertical") rod.offsetY += direction;
+    else rod.offsetX += direction;
+    applyControlRodMovement();
+  }
+
+  function resetAllControlRodsToStart() {
+    resetControlRodOffsets();
+    for (const drum of controlDrums) drum.rotationIndex = drum.initialRotation;
+    applyControlRodMovement();
   }
 
   function crossSectionAt(materialId, energyEv) {
@@ -1755,7 +1796,11 @@ void main() {
     const drumRows = controlDrums.map((drum) =>
       `control_drum{${drum.size},${drum.initialRotation},${encodeMaterialId(drum.material1Id)},${encodeMaterialId(drum.material2Id)},${drum.x},${drum.y}}`
     );
-    return grids + (drumRows.length ? drumRows.join("\n") + "\n" : "");
+    const controlRodRows = controlFuelRods.map((rod) =>
+      `control_rod{${rod.orientation},${rod.id},${encodeMaterialId(rod.materialId)},${rod.initialX},${rod.initialY}}`
+    );
+    const accessoryRows = [...drumRows, ...controlRodRows];
+    return grids + (accessoryRows.length ? accessoryRows.join("\n") + "\n" : "");
   }
 
   function parseGridText(text) {
@@ -1763,31 +1808,47 @@ void main() {
     const lines = normalized.split(/\r\n|\n|\r/);
     while (lines.length && lines[lines.length - 1] === "") lines.pop();
     const drumLines = lines.filter((line) => line.startsWith("control_drum{"));
-    const rows = lines.filter((line) => !line.startsWith("control_drum{"));
+    const controlRodLines = lines.filter((line) => line.startsWith("control_rod{"));
+    const rows = lines.filter((line) =>
+      !line.startsWith("control_drum{") && !line.startsWith("control_rod{")
+    );
     const drumCodeCharacters = drumLines.flatMap((line) => {
       const match = /^control_drum\{(4|6|8),(\d+),([0-9A-Za-z]),([0-9A-Za-z]),(\d+),(\d+)\}$/.exec(line);
       return match ? [match[3], match[4]] : [];
     }).join("");
-    const allCodes = rows.join("") + drumCodeCharacters;
+    const controlRodCodeCharacters = controlRodLines.flatMap((line) => {
+      const match = /^control_rod\{(vertical|horizontal),(\d),([0-9A-Za-z]),(\d+),(\d+)\}$/.exec(line);
+      return match ? [match[3]] : [];
+    }).join("");
+    const allCodes = rows.join("") + drumCodeCharacters + controlRodCodeCharacters;
     const usesLegacyHex = /[a-f]/.test(allCodes) && !/[A-Zg-z]/.test(allCodes);
     const decodeImportedMaterialId = (character) => usesLegacyHex
       ? parseInt(character, 16)
       : decodeMaterialId(character);
     const rowsPerGrid = gridSize;
     const gridCount = rows.length / rowsPerGrid;
-    if (!Number.isInteger(gridCount) || (gridCount !== 1 && gridCount !== 5)) {
-      throw new Error(`Expected 1 base grid or 1 base grid plus 4 control-rod masks (${gridSize} or ${gridSize * 5} rows), followed by optional control_drum records; found ${rows.length} grid rows.`);
+    if (!Number.isInteger(gridCount) || ![1, 3, 5].includes(gridCount)) {
+      throw new Error(`Expected 1 base grid, 1 base grid plus 2 directional masks, or 1 base grid plus 4 legacy masks; found ${rows.length} grid rows.`);
     }
 
     const importedBase = new Uint8Array(gridSize * gridSize);
-    const importedMasks = Array.from({ length: 4 }, () => new Uint8Array(gridSize * gridSize));
+    const importedMasks = Array.from({ length: 2 }, () => new Uint8Array(gridSize * gridSize));
     for (let row = 0; row < rows.length; row++) {
       if (rows[row].length !== gridSize) {
         throw new Error(`Row ${row + 1} must contain exactly ${gridSize} characters.`);
       }
       const gridNumber = Math.floor(row / rowsPerGrid);
       const rowWithinGrid = row % rowsPerGrid;
-      const targetGrid = gridNumber === 0 ? importedBase : importedMasks[gridNumber - 1];
+      let targetGrid = null;
+      if (gridNumber === 0) {
+        targetGrid = importedBase;
+      } else if (gridCount === 5) {
+        if (gridNumber === 1) targetGrid = importedMasks[0];
+        if (gridNumber === 3) targetGrid = importedMasks[1];
+      } else {
+        targetGrid = importedMasks[gridNumber - 1];
+      }
+      if (!targetGrid) continue;
       const y = gridSize - rowWithinGrid - 1;
       for (let x = 0; x < gridSize; x++) {
         const character = rows[row][x];
@@ -1815,7 +1876,30 @@ void main() {
       }
       return { size, initialRotation, rotationIndex: initialRotation, material1Id, material2Id, x, y };
     });
-    return { baseMaterialIds: importedBase, controlRodMasks: importedMasks, controlDrums: importedDrums };
+    const importedControlFuelRods = controlRodLines.map((line, index) => {
+      const match = /^control_rod\{(vertical|horizontal),(\d),([0-9A-Za-z]),(\d+),(\d+)\}$/.exec(line);
+      if (!match) throw new Error(`Invalid control rod record on line ${rows.length + drumLines.length + index + 1}.`);
+      const orientation = match[1];
+      const id = Number(match[2]);
+      const materialId = decodeImportedMaterialId(match[3]);
+      const initialX = Number(match[4]);
+      const initialY = Number(match[5]);
+      if (id >= MAX_CONTROL_FUEL_RODS || initialX >= gridSize || initialY >= gridSize ||
+          materialId < 0) {
+        throw new Error(`Control rod record on line ${rows.length + drumLines.length + index + 1} contains an out-of-range value.`);
+      }
+      return { orientation, id, materialId, initialX, initialY, offsetX: 0, offsetY: 0 };
+    });
+    if (importedControlFuelRods.length > MAX_CONTROL_FUEL_RODS ||
+        new Set(importedControlFuelRods.map((rod) => rod.id)).size !== importedControlFuelRods.length) {
+      throw new Error("Control rod records must use distinct IDs from 0 to 9.");
+    }
+    return {
+      baseMaterialIds: importedBase,
+      controlRodMasks: importedMasks,
+      controlDrums: importedDrums,
+      controlFuelRods: importedControlFuelRods,
+    };
   }
 
   function applyImportedGrid(importedGrid) {
@@ -1824,6 +1908,7 @@ void main() {
       controlRodMasks[i].set(importedGrid.controlRodMasks[i]);
     }
     controlDrums.splice(0, controlDrums.length, ...importedGrid.controlDrums);
+    controlFuelRods.splice(0, controlFuelRods.length, ...importedGrid.controlFuelRods);
     resetControlRodOffsets();
     rebuildEffectiveMaterialGrid();
     uploadMaterialIds();
@@ -1841,7 +1926,8 @@ void main() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    gridFileStatus.textContent = `Exported the base grid, four control-rod masks, and ${controlDrums.length} control drum(s).`;
+    gridFileStatus.textContent =
+      `Exported the base grid, two directional rod masks, ${controlDrums.length} control drum(s), and ${controlFuelRods.length} pre-made fuel rod(s).`;
   }
 
   function uploadMaterialIds() {
@@ -1880,6 +1966,35 @@ void main() {
         );
     const materialId = Number(materialInput.value);
     const selectedRodMode = controlRodModeInput.value;
+    const fuelRodOrientation = selectedRodMode === "fuel-vertical"
+      ? "vertical"
+      : selectedRodMode === "fuel-horizontal" ? "horizontal" : null;
+    if (fuelRodOrientation) {
+      if (event.type !== "pointerdown") return;
+      if (controlFuelRods.length >= MAX_CONTROL_FUEL_RODS) {
+        gridFileStatus.textContent = "Maximum of 10 pre-made fuel rods reached (shared IDs 0–9).";
+        return;
+      }
+      const usedIds = new Set(controlFuelRods.map((rod) => rod.id));
+      let id = 0;
+      while (usedIds.has(id)) id++;
+      controlFuelRods.push({
+        orientation: fuelRodOrientation,
+        id,
+        materialId,
+        initialX: targetX,
+        initialY: gridSize - 1 - targetY,
+        offsetX: 0,
+        offsetY: 0,
+      });
+      rebuildEffectiveMaterialGrid();
+      uploadMaterialIds();
+      render();
+      gridFileStatus.textContent =
+        `Placed ${fuelRodOrientation} fuel rod ID ${id} using the selected material.`;
+      return;
+    }
+
     const drumSizeMatch = /^drum-(4|6|8)x\1$/.exec(selectedRodMode);
     if (drumSizeMatch) {
       if (event.type !== "pointerdown") return;
@@ -1898,7 +2013,7 @@ void main() {
       render();
       return;
     }
-    const rodModeIndex = ["moves-up", "moves-down", "moves-right", "moves-left"].indexOf(selectedRodMode);
+    const rodModeIndex = ["moves-vertical", "moves-horizontal"].indexOf(selectedRodMode);
     const targetGrid = rodModeIndex < 0 ? baseMaterialIds : controlRodMasks[rodModeIndex];
     let changed = false;
 
@@ -2101,19 +2216,33 @@ void main() {
       return;
     }
 
-    if (event.code === "ArrowUp" || event.code === "ArrowDown") {
+    if (event.code === "Space") {
       event.preventDefault();
-      const lastRepeatTime = lastControlRodRepeatTime[event.code];
-      if (event.repeat && event.timeStamp - lastRepeatTime < CONTROL_ROD_REPEAT_INTERVAL_MS) return;
-      lastControlRodRepeatTime[event.code] = event.timeStamp;
-      moveControlRods(event.code === "ArrowUp" ? 1 : -1);
+      if (!event.repeat) resetAllControlRodsToStart();
       return;
     }
 
-    if (event.repeat) return;
-    if (event.code === "Space") {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
       event.preventDefault();
-      setPlaying(!playing);
+      const lastRepeatTime = lastControlRodRepeatTime[event.code] ?? -Infinity;
+      if (event.repeat && event.timeStamp - lastRepeatTime < CONTROL_ROD_REPEAT_INTERVAL_MS) return;
+      lastControlRodRepeatTime[event.code] = event.timeStamp;
+      const vertical = event.code === "ArrowUp" || event.code === "ArrowDown";
+      const direction = event.code === "ArrowUp" || event.code === "ArrowRight" ? 1 : -1;
+      moveControlRods(vertical ? "vertical" : "horizontal", direction);
+      return;
+    }
+
+    const rodId = CONTROL_FUEL_ROD_KEYS.findIndex((keys) => keys.includes(event.code));
+    if (rodId >= 0) {
+      const rod = controlFuelRods.find((item) => item.id === rodId);
+      if (!rod) return;
+      event.preventDefault();
+      const lastRepeatTime = lastControlRodRepeatTime[event.code] ?? -Infinity;
+      if (event.repeat && event.timeStamp - lastRepeatTime < CONTROL_ROD_REPEAT_INTERVAL_MS) return;
+      lastControlRodRepeatTime[event.code] = event.timeStamp;
+      const isPositiveDirection = CONTROL_FUEL_ROD_KEYS[rodId][0] === event.code;
+      moveControlFuelRod(rod, isPositiveDirection ? 1 : -1);
     }
   });
 

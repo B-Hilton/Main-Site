@@ -58,15 +58,21 @@ translation_url: /projects/webgl-reactor/
       <label for="webgl-reactor-control-rod-mode"><strong>Control Rod Drawing</strong></label>
       <select id="webgl-reactor-control-rod-mode" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
         <option value="none">None (draw base material)</option>
-        <option value="moves-up">Moves up</option>
-        <option value="moves-down">Moves down</option>
-        <option value="moves-right">Moves right</option>
-        <option value="moves-left">Moves left</option>
-        <option value="drum-4x4">4×4 control drum</option>
-        <option value="drum-6x6">6×6 control drum</option>
-        <option value="drum-8x8">8×8 control drum</option>
+        <optgroup label="Movable rod masks">
+          <option value="moves-vertical">Vertical</option>
+          <option value="moves-horizontal">Horizontal</option>
+        </optgroup>
+        <optgroup label="Pre-made fuel rods (40 × 1)">
+          <option value="fuel-vertical">Vertical fuel rod</option>
+          <option value="fuel-horizontal">Horizontal fuel rod</option>
+        </optgroup>
+        <optgroup label="Control drums">
+          <option value="drum-4x4">4×4 control drum</option>
+          <option value="drum-6x6">6×6 control drum</option>
+          <option value="drum-8x8">8×8 control drum</option>
+        </optgroup>
       </select>
-      <p style="margin: -0.4rem 0 0.75rem;">Directional modes paint movable masks. Drum modes place one drum at the clicked cell; Up/Down rotates every drum and moves directional rods.</p>
+      <p style="margin: -0.4rem 0 0.75rem;">Vertical ба Horizontal нь хөдөлгөөнт савааны маск зурна. Up/Down нь босоо маскийг хөдөлгөж, бүх бөмбөрийг эргүүлнэ; Left/Right нь хэвтээ маскийг хөдөлгөнө. Урьдчилан бэлдсэн түлшний саваа нь сонгосон материалыг ашиглан 40 нүд урт байна. Босоо савааны дээд нүд, хэвтээ савааны зүүн нүдийг дарж байрлуулна. Саваа бүр бүтээсэн дарааллаар нийтлэг 0–9 ID авна: 1/q, 2/w, 3/e, 4/r, 5/t, 6/y, 7/u, 8/i, 9/o, 0/p. Тоонууд дээш/баруун, үсгүүд доош/зүүн хөдөлгөнө. Space нь бүх хөдөлгөөнт саваа болон бөмбөрийг эхний байрлалд буцаана.</p>
 
       <label for="webgl-reactor-example-design"><strong>Example Design</strong></label>
       <select id="webgl-reactor-example-design" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
@@ -101,7 +107,7 @@ translation_url: /projects/webgl-reactor/
         aria-describedby="webgl-reactor-grid-file-status"
         style="display: block; width: 100%; margin: 0.35rem 0 0.5rem;"
       >
-      <p style="margin-top: 0.35rem;">TXT files store the base grid followed by four 200 × 200 masks in Up, Down, Right, Left order, then one control_drum{size,rotation,material1,material2,x,y} line per drum.</p>
+      <p style="margin-top: 0.35rem;">TXT файлд үндсэн тор, дараа нь босоо ба хэвтээ дараалалтай хоёр 200 × 200 маск, мөн бөмбөр бүрийн control_drum{size,rotation,material1,material2,x,y} болон урьдчилан бэлдсэн саваа бүрийн control_rod{orientation,id,material,x,y} мөрийг хадгална.</p>
       <p id="webgl-reactor-grid-file-status" role="status" aria-live="polite"></p>
       <button type="button" id="webgl-reactor-simulate">Simulate</button>
     </aside>
@@ -173,7 +179,7 @@ translation_url: /projects/webgl-reactor/
 <p id="webgl-reactor-help" style="margin-top: 0.75rem;">
   Хавтан нь 10 м × 10 м хэмжээтэй, 1 мм зузаантай бөгөөд материалын тор нь 200 × 200 нүдтэй. Эхлээд вакуум байна; 1–50 нүдний хэмжээтэй дөрвөлжин бийрээр бетон, ган, ус, агаар, U235, LEU, HALEU, Cd-113, Pb-208, Pu-239 эсвэл Na-23 зурж болно. Нэг нүдэнд 0–9, A–Z, дараа нь a–z тэмдэгтээс нэгийг ашигласан 200 × 200 текстэн торыг TXT хэлбэрээр экспортлох эсвэл оруулна; эхний мөр нь торны дээд мөр, 0 нь вакуум. F–z ID одоогоор тусгаарлагч нүд болон симуляцлагдаж, бетоны дулаан багтаамжийг хэрэглэнэ. Бетон, ган, U235, LEU, HALEU, Cd-113, Pb-208, Pu-239 нь статик; ус, агаар, Na-23 нь сонгосон Through хурдны дагуу хөрнө, хавтгай дотор дулаан шилжүүлэхгүй. Тэдгээрийн дулаан дамжуулалт үндсэн утгаасаа дөрөв дахин их. LEU ба HALEU-ийн дулааны шинж U235-тэй адил. Дулаан дамжуулалтын ерөнхий үржүүлэгч нь дулаан дамжуулалт, хилийн дулаан алдагдал, Through хөргөлтийг хэмжээсээр нь үржүүлнэ. Нэг дэлгэцийн кадрт хийх физикийн алхмын тоог 0–100 хүртэл сонгоно.
   Нейтрон/сек хяналтын анхны утга 0. Үүсгэх шалгалт дөрөв дэх физикийн алхам бүрд ажиллаж, U235, LEU, HALEU эсвэл Pu-239 агуулсан санамсаргүй нүдийг сонгоно; амьд бөөмийн дээд тоо 4,096. Гаднаас үүсгэх нейтроны энергийг 1 eV–10 MeV хооронд жигд сонгоно. Хуваагдлын дулааны импульс нэг физикийн алхам үргэлжилнэ; U235, LEU, HALEU-ийн 201 MeV хуваагдал 1,000 W импульс ялгаруулна (өмнөх жишгээс хоёр дахин их), Pu-239-ийн дулааны импульс 210 MeV-тэй нь харьцуулсан хэмжээгээр нэмэгдэнэ. Баригдалт болон хуваагдал биш харилцан үйлчлэл дулаан нэмэхгүй. Нийт огтлолын нягтруулсан хүснэгт 2%-ийн дасан зохицох алдааны хязгаар болон логарифм хэш хайлт ашиглана. Нейтроныг дүрслэхгүй.
-  Экспортолсон болон импортолсон материалын тор бүх материалын ID-г хадгална. Through хөргөлтөөр зайлуулсан дулааныг 40%-ийн үр ашигтай дулааны чадлаар харуулна. Статик захын материал 300 K орчинтой дулаан солилцоно. Кадрын алхмын тохиргоо нь дулааны шинэчлэлээс гадна нейтроны нисэлтийн нарийвчлалд нөлөөлнө. Space товчийг дарж түр зогсоох эсвэл үргэлжлүүлнэ.
+  Экспортолсон болон импортолсон материалын тор бүх материалын ID-г хадгална. Through хөргөлтөөр зайлуулсан дулааныг 40%-ийн үр ашигтай дулааны чадлаар харуулна. Статик захын материал 300 K орчинтой дулаан солилцоно. Кадрын алхмын тохиргоо нь дулааны шинэчлэлээс гадна нейтроны нисэлтийн нарийвчлалд нөлөөлнө. Play/Pause товч симуляцыг эхлүүлэх эсвэл түр зогсооно; Space нь хөдөлгөөнт саваа болон бөмбөрийг эхний байрлалд буцаана.
 </p>
 
 <script src="{{ '/assets/js/webgl-reactor.js' | relative_url | bust_file_cache }}" defer></script>

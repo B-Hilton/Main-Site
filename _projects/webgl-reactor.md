@@ -79,15 +79,21 @@ permalink: /projects/webgl-reactor/
       <label for="webgl-reactor-control-rod-mode"><strong>Control Rod Drawing</strong></label>
       <select id="webgl-reactor-control-rod-mode" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
         <option value="none">None (draw base material)</option>
-        <option value="moves-up">Moves up</option>
-        <option value="moves-down">Moves down</option>
-        <option value="moves-right">Moves right</option>
-        <option value="moves-left">Moves left</option>
-        <option value="drum-4x4">4×4 control drum</option>
-        <option value="drum-6x6">6×6 control drum</option>
-        <option value="drum-8x8">8×8 control drum</option>
+        <optgroup label="Movable rod masks">
+          <option value="moves-vertical">Vertical</option>
+          <option value="moves-horizontal">Horizontal</option>
+        </optgroup>
+        <optgroup label="Pre-made fuel rods (40 × 1)">
+          <option value="fuel-vertical">Vertical fuel rod</option>
+          <option value="fuel-horizontal">Horizontal fuel rod</option>
+        </optgroup>
+        <optgroup label="Control drums">
+          <option value="drum-4x4">4×4 control drum</option>
+          <option value="drum-6x6">6×6 control drum</option>
+          <option value="drum-8x8">8×8 control drum</option>
+        </optgroup>
       </select>
-      <p style="margin: -0.4rem 0 0.75rem;">Directional modes paint movable masks. Drum modes place one drum at the clicked cell; Up/Down rotates every drum and moves directional rods.</p>
+      <p style="margin: -0.4rem 0 0.75rem;">Vertical and Horizontal paint movable rod masks. Up/Down move the vertical mask and rotate all drums; Left/Right move the horizontal mask. Pre-made fuel rods are 40 cells long and use the selected material. Click the topmost cell for a vertical rod or leftmost cell for a horizontal rod. Each gets the next shared ID (0–9): 1/q, 2/w, 3/e, 4/r, 5/t, 6/y, 7/u, 8/i, 9/o, 0/p. Numbers move up/right; letters move down/left. Space returns all movable rods and drums to their starting positions.</p>
 
       <label for="webgl-reactor-example-design"><strong>Example Design</strong></label>
       <select id="webgl-reactor-example-design" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
@@ -122,7 +128,7 @@ permalink: /projects/webgl-reactor/
         aria-describedby="webgl-reactor-grid-file-status"
         style="display: block; width: 100%; margin: 0.35rem 0 0.5rem;"
       >
-      <p style="margin-top: 0.35rem;">TXT files store the base grid followed by four 200 × 200 masks in Up, Down, Right, Left order, then one control_drum{size,rotation,material1,material2,x,y} line per drum.</p>
+      <p style="margin-top: 0.35rem;">TXT files store the base grid and two 200 × 200 masks in Vertical, Horizontal order, then control_drum{size,rotation,material1,material2,x,y} and control_rod{orientation,id,material,x,y} records.</p>
       <p id="webgl-reactor-grid-file-status" role="status" aria-live="polite"></p>
       <button type="button" id="webgl-reactor-simulate">Simulate</button>
     </aside>
@@ -194,10 +200,13 @@ permalink: /projects/webgl-reactor/
 <p id="webgl-reactor-help" style="margin-top: 0.75rem;">
   The plate is 10 m × 10 m and 1 mm thick, with a 200 × 200 material grid. It
   starts as vacuum; paint concrete, steel, water, air, U235, Cd-113, Pb-208,
-  Pu-239, or Na-23 with a 1–50 cell square brush. Control-rod drawing also
-  offers 4×4, 6×6, and 8×8 drums; each click places one, using graphite for
-  pattern value 1 and the selected material for value 2. Up/Down rotates all
-  drums and moves directional rod masks together. Export TXT or upload a
+  Pu-239, or Na-23 with a 1–50 cell square brush. Control-rod drawing includes
+  vertical and horizontal movable masks, 40-cell pre-made fuel rods, and 4×4,
+  6×6, or 8×8 drums. Up/Down move the vertical mask and rotate every drum;
+  Left/Right move the horizontal mask. Each pre-made rod gets the next shared
+  ID from 0–9. The number key moves it up or right; its paired letter moves it
+  down or left. Space returns movable rods and drums to their starting positions.
+  Export TXT or upload a
   200 × 200 text grid using one character per cell from 0–9, A–Z, then a–z, with
   the top row first; 0 is vacuum. IDs F–z are reserved and currently simulate as
   insulating cells with concrete heat capacity. Concrete, steel, U235, LEU, HALEU,
@@ -225,8 +234,9 @@ permalink: /projects/webgl-reactor/
   2,048 fissions per frame shown. Exported/imported material grids preserve all material IDs. New fluid
   entering the grid is 300 K; heat leaving the outlet is shown as thermal power
   at 40% efficiency. Static edge materials exchange heat with 300 K surroundings.
-  Steps/Frame controls neutron flight resolution as well as heat updates. Press
-  Space to pause or play.
+  Steps/Frame controls neutron flight resolution as well as heat updates. Use
+  the Play/Pause button for simulation playback; Space resets movable rods and
+  drums to their starting positions.
 </p>
 
 <script src="{{ '/assets/js/webgl-reactor.js' | relative_url | bust_file_cache }}" defer></script>
