@@ -486,7 +486,7 @@ ninja.data = [{
         title: 'CV',
         section: 'Socials',
         handler: () => {
-          window.open("https://b-hilton.github.io/assets/pdf/Sep_resume_2026.pdf", "_blank");
+          window.open("https://b-hilton.github.io/assets/pdf/Oct_resume_2026.pdf", "_blank");
         },
       },{
         id: 'social-email',
