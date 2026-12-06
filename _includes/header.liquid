@@ -90,7 +90,7 @@
                       {% else %}
                         <a
                           class="dropdown-item {% if page.title == child.title %}active{% endif %}"
-                          href="{% if child.permalink contains '://' %}{{ child.permalink }}{% else %}{{ child.permalink | relative_url }}{% endif %}"
+                          href="{% if child.permalink contains '://' %}{{ child.permalink }}{% elsif page.lang == 'mn' %}{{ child.permalink | prepend: '/mn' | relative_url }}{% else %}{{ child.permalink | relative_url }}{% endif %}"
                         >
                           {{- child.title -}}
                         </a>
@@ -103,6 +103,8 @@
                 <li class="nav-item {% if page.url contains parent_link %}active{% endif %}">
                   {%- if p.permalink contains '://' -%}
                     {%- assign url = p.permalink -%}
+                  {%- elsif page.lang == 'mn' and p.translation_url -%}
+                    {%- assign url = p.translation_url -%}
                   {%- elsif p.permalink contains '/blog/' -%}
                     {%- assign url = '/blog/' -%}
                   {%- else -%}
