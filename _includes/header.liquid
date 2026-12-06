@@ -62,6 +62,10 @@
           {% for p in sorted_pages %}
             {% if p.nav and p.autogen == null %}
               {% if p.dropdown %}
+                {% assign dropdown_display_title = p.title %}
+                {% if page.lang == 'mn' and p.title_mn %}
+                  {% assign dropdown_display_title = p.title_mn %}
+                {% endif %}
                 {% assign has_active_child = false %}
                 {% for child in p.children %}
                   {% if page.title == child.title %}
@@ -78,7 +82,7 @@
                     aria-haspopup="true"
                     aria-expanded="false"
                   >
-                    {{- p.title }}
+                    {{- dropdown_display_title }}
                     {% if page.title == p.title or has_active_child %}
                       <span class="sr-only">(current)</span>
                     {% endif %}
@@ -88,11 +92,15 @@
                       {% if child.title == 'divider' %}
                         <div class="dropdown-divider"></div>
                       {% else %}
+                        {% assign child_display_title = child.title %}
+                        {% if page.lang == 'mn' and child.title_mn %}
+                          {% assign child_display_title = child.title_mn %}
+                        {% endif %}
                         <a
                           class="dropdown-item {% if page.title == child.title %}active{% endif %}"
                           href="{% if child.permalink contains '://' %}{{ child.permalink }}{% elsif page.lang == 'mn' %}{{ child.permalink | prepend: '/mn' | relative_url }}{% else %}{{ child.permalink | relative_url }}{% endif %}"
                         >
-                          {{- child.title -}}
+                          {{- child_display_title -}}
                         </a>
                       {% endif %}
                     {% endfor %}
