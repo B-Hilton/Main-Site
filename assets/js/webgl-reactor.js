@@ -52,6 +52,14 @@
   const FISSION_ENERGY_LUT_SIZE = 2048;
   const MAX_FISSION_EVENTS_PER_FRAME = 2048;
   const MAX_SCATTERS_PER_NEUTRON_STEP = 64;
+  const POISON_GRID_SIZE = 50;
+  const POISON_SOURCE_BLOCK_SIZE = 4;
+  const POISON_UPDATE_FRAME_INTERVAL = 16;
+  const POISON_RETENTION_PER_UPDATE = 0.998;
+  const MAX_POISON_VALUE = 0.2;
+  const DELAY_GROUP_FISSION_INCREMENT = 0.01;
+  const DELAY_GROUP_LINEAR_DECAY = 0.00508305;
+  const DELAY_GROUP_NONLINEAR_DECAY = 0.04966972;
   const SODIUM_CAPTURE_THRESHOLD_MEV = 0.08e-6;
   const SODIUM_CAPTURE_PROBABILITY = 0.18;
   const THERMAL_CAPTURE_THRESHOLD_MEV = 0.025e-6;
@@ -670,6 +678,9 @@ void main() {
   let randomState = ((Math.random() * 0xffffffff) ^ Date.now()) >>> 0;
   if (randomState === 0) randomState = 1;
   let gridSize = 200;
+  const delayGroup = new Float32Array(gridSize * gridSize);
+  const poisonGroup = new Float32Array(POISON_GRID_SIZE * POISON_GRID_SIZE);
+  let poisonFrameCount = 0;
   let cellEdge = PLATE_SIZE / gridSize;
   materialIds = new Uint8Array(gridSize * gridSize);
   const baseMaterialIds = new Uint8Array(gridSize * gridSize);
@@ -1003,6 +1014,43 @@ void main() {
     }
   }
 
+  function poisonIndexForCell(cellIndex) {
+    const cellX = cellIndex % gridSize;
+    const cellY = Math.floor(cellIndex / gridSize);
+    const poisonX = Math.floor(cellX / POISON_SOURCE_BLOCK_SIZE);
+    const poisonY = Math.floor(cellY / POISON_SOURCE_BLOCK_SIZE);
+    return poisonY * POISON_GRID_SIZE + poisonX;
+  }
+
+  function updateDelayAndPoisonGroupsForFrame() {
+    for (let i = 0; i < delayGroup.length; i++) {
+      const value = delayGroup[i];
+      delayGroup[i] = Math.max(0,
+        value - value * (DELAY_GROUP_LINEAR_DECAY + DELAY_GROUP_NONLINEAR_DECAY * value));
+    }
+
+    poisonFrameCount++;
+    if (poisonFrameCount % POISON_UPDATE_FRAME_INTERVAL !== 0) return;
+
+    for (let poisonY = 0; poisonY < POISON_GRID_SIZE; poisonY++) {
+      for (let poisonX = 0; poisonX < POISON_GRID_SIZE; poisonX++) {
+        let delaySum = 0;
+        const sourceStartY = poisonY * POISON_SOURCE_BLOCK_SIZE;
+        const sourceStartX = poisonX * POISON_SOURCE_BLOCK_SIZE;
+        for (let offsetY = 0; offsetY < POISON_SOURCE_BLOCK_SIZE; offsetY++) {
+          const rowStart = (sourceStartY + offsetY) * gridSize + sourceStartX;
+          for (let offsetX = 0; offsetX < POISON_SOURCE_BLOCK_SIZE; offsetX++) {
+            delaySum += delayGroup[rowStart + offsetX];
+          }
+        }
+
+        const poisonIndex = poisonY * POISON_GRID_SIZE + poisonX;
+        poisonGroup[poisonIndex] = Math.min(MAX_POISON_VALUE,
+          (poisonGroup[poisonIndex] + delaySum) * POISON_RETENTION_PER_UPDATE);
+      }
+    }
+  }
+
   function rebuildEffectiveMaterialGrid() {
     for (let y = 0; y < gridSize; y++) {
       for (let x = 0; x < gridSize; x++) {
@@ -1302,13 +1350,23 @@ void main() {
   function interactFissile(materialId, index, cellIndex, energyMeV, x, y) {
     const tables = fissileInteractionTables[materialId];
     const probabilities = tables.probabilities;
-    const fissionProbability = interpolateEnergyTable(probabilities, energyMeV * 1e6, 0);
-    const captureProbability = interpolateEnergyTable(probabilities, energyMeV * 1e6, 1);
+    const poisonIndex = poisonIndexForCell(cellIndex);
+    const poisonValue = Math.min(1, Math.max(0, poisonGroup[poisonIndex]));
+    const unpoisonedFissionProbability = interpolateEnergyTable(
+      probabilities, energyMeV * 1e6, 0
+    );
+    const poisonCaptureProbability = unpoisonedFissionProbability * poisonValue;
+    const fissionProbability = unpoisonedFissionProbability - poisonCaptureProbability;
+    const unpoisonedCaptureProbability = interpolateEnergyTable(
+      probabilities, energyMeV * 1e6, 1
+    );
+    const captureProbability = unpoisonedCaptureProbability + poisonCaptureProbability;
     const scatterProbability = interpolateEnergyTable(probabilities, energyMeV * 1e6, 2);
     const probabilityTotal = fissionProbability + captureProbability + scatterProbability;
     const reactionRoll = randomUnit() * probabilityTotal;
 
     if (reactionRoll < fissionProbability) {
+      delayGroup[cellIndex] += DELAY_GROUP_FISSION_INCREMENT;
       if (activeSimulationView === 1 &&
           fissionEventCount < MAX_FISSION_EVENTS_PER_FRAME) {
         const pointOffset = fissionEventCount * 2;
@@ -1338,7 +1396,12 @@ void main() {
       return false;
     }
 
-    if (reactionRoll < fissionProbability + captureProbability) return false;
+    if (reactionRoll < unpoisonedFissionProbability) {
+      poisonGroup[poisonIndex] *= 0.89;
+      return false;
+    }
+
+    if (reactionRoll < unpoisonedFissionProbability + unpoisonedCaptureProbability) return false;
     return scatterNeutron(index, FISSILE_SCATTER_RETENTION);
   }
 
@@ -1692,6 +1755,7 @@ void main() {
         updateAverageTemperature();
         averageUpdateElapsed = 0;
       }
+      updateDelayAndPoisonGroupsForFrame();
     }
 
     render();
@@ -1947,6 +2011,9 @@ void main() {
     thermalOutput.textContent = "Thermal power output (40% efficient): 0.00 W";
     neutronSpawnRemainder = 0;
     neutronPhysicsStepCount = 0;
+    delayGroup.fill(0);
+    poisonGroup.fill(0);
+    poisonFrameCount = 0;
     boundaryDeletionHistory.fill(0);
     boundaryDeletionHistoryIndex = 0;
     boundaryDeletionHistoryLength = 0;
