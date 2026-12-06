@@ -471,8 +471,8 @@ ninja.data = [{
           description: "Бийрээр материал сонгон зурдаг 2D WebGL дулааны симуляци.",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/webgl-reactor/";
-            },},{id: "projects-webgl-reactor",
-          title: 'WebGL Reactor',
+            },},{id: "projects-promptly-a-web-based-educational-nuclear-reactor-simulation",
+          title: 'Promptly: A web-based educational nuclear reactor simulation.',
           description: "A 2D WebGL heat simulation with a brush-based material editor.",
           section: "Projects",handler: () => {
               window.location.href = "/projects/webgl-reactor/";
