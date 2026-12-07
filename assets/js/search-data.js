@@ -468,7 +468,7 @@ ninja.data = [{
               window.location.href = "/mn/projects/research-at-byu-with-hiyer/";
             },},{id: "projects-promptly-a-web-based-educational-nuclear-reactor-simulation",
           title: 'Promptly: A web-based educational nuclear reactor simulation.',
-          description: "A 2D WebGL heat simulation with a brush-based material editor.",
+          description: "A 2D WebGL nuclear reactor simulation",
           section: "Projects",handler: () => {
               window.location.href = "/projects/webgl-reactor/";
             },},{id: "projects-promptly-вэб-сургалтын-цөмийн-реакторын-симуляци",
