@@ -1,7 +1,7 @@
 ---
 layout: page
 title: "Promptly: A web-based educational nuclear reactor simulation."
-description: A 2D WebGL heat simulation with a brush-based material editor.
+description: A 2D WebGL nuclear reactor simulation
 img: assets/img/no_image.png
 importance: 5
 category: STEM
@@ -9,35 +9,6 @@ translation_url: /mn/projects/webgl-reactor/
 permalink: /projects/webgl-reactor/
 ---
 
-<p>
-  Choose an example design or draw a material layout on the grid, then press
-  <strong>Simulate</strong>.
-  Dynamic materials use fixed through-flow cooling: water, air, and sodium each
-  cool toward 300 K by the selected flow fraction every physics step, without
-  shifting heat between cells. Their thermal conductivity is multiplied by four.
-  Cross sections determine whether an interaction occurs along each neutron path.
-  U235, Pu-239, LEU, and HALEU then choose fission, capture, or elastic scattering
-  using their supplied energy-dependent probabilities. LEU and HALEU use precomputed
-  U-235/U-238 mixtures for their total cross sections, interaction probabilities,
-  and neutron yield data. Fission releases 201 MeV for U235, LEU, or HALEU, and
-  210 MeV for Pu-239. It emits an integer number of neutrons sampled by unbiased
-  rounding of the supplied energy-dependent mean. Fission neutrons have random
-  planar directions and positive energies with a 2 MeV mean and 1.6 MeV standard
-  deviation. Fissile elastic scattering randomizes direction and removes 0.8% of KE.
-  Water neutrons scatter
-  elastically and retain a normal-like sampled fraction of 0–100% of their kinetic energy
-  (mean 50%); air retains 75.8–100% (mean 87.9%); sodium retains 84–100% (mean 92%).
-  Below 0.025 eV, water has a 2% capture chance and air has a 14% capture chance per
-  interaction. Below 0.08 eV, sodium has an 18% capture chance. Concrete and steel
-  scatter with fixed KE losses of 5.88% and 1.83%; below 0.03 eV, their capture chances
-  are 1.7% and 17.5%. Lead-208 always scatters with a 0.485% KE loss. Cadmium-113
-  captures below 0.8 eV, has an 80% capture chance between 0.8 eV and 10 keV, and always
-  scatters above 10 keV with a 0.8% KE loss. Interactions in remaining materials remain
-  total absorption for now. The added 9Be, Zircaloy, and graphite always scatter,
-  retaining 88.8%, 98.89%, and 91.6% of neutron KE respectively. Their total cross
-  sections use the supplied microscopic data converted with the supplied atom number
-  densities.
-</p>
 <p id="webgl-reactor-engine-status" role="status" aria-live="polite"></p>
 
 <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); align-items: start; gap: 1.25rem;">
@@ -93,7 +64,6 @@ permalink: /projects/webgl-reactor/
           <option value="drum-8x8">8×8 control drum</option>
         </optgroup>
       </select>
-      <p style="margin: -0.4rem 0 0.75rem;">Vertical and Horizontal paint movable rod masks. Up/Down move the vertical mask and rotate all drums; Left/Right move the horizontal mask. Pre-made fuel rods are 40 cells long and use the selected material. Click the topmost cell for a vertical rod or leftmost cell for a horizontal rod. Each gets the next shared ID (0–9): 1/q, 2/w, 3/e, 4/r, 5/t, 6/y, 7/u, 8/i, 9/o, 0/p. Numbers move up/right; letters move down/left. Space returns all movable rods and drums to their starting positions.</p>
 
       <label for="webgl-reactor-example-design"><strong>Example Design</strong></label>
       <select id="webgl-reactor-example-design" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
@@ -167,7 +137,7 @@ permalink: /projects/webgl-reactor/
         inputmode="decimal"
         style="display: block; width: 100%; margin: 0.4rem 0 0.65rem;"
       >
-      <p id="webgl-reactor-boundary-deleted-average" role="status" aria-live="polite">Boundary deletions (8-step avg): 0.00 / physics step</p>
+      <p id="webgl-reactor-boundary-deleted-average" role="status" aria-live="polite">Escaped Neutrons (8-step avg): 0.00 / physics step</p>
       <button type="button" id="webgl-reactor-toggle" aria-pressed="true">Pause</button>
       <p id="webgl-reactor-status" role="status" aria-live="polite">Playing · 0.00 s</p>
       <p id="webgl-reactor-average" role="status" aria-live="polite">Average temperature: —</p>
@@ -176,7 +146,7 @@ permalink: /projects/webgl-reactor/
     </aside>
 
     <aside id="webgl-reactor-flow-controls" style="min-width: 0;">
-      <label for="webgl-reactor-flow-speed"><strong>Through-Flow Speed: <output id="webgl-reactor-flow-speed-value">0.0 m/s</output></strong></label>
+      <label for="webgl-reactor-flow-speed"><strong>Coolant Flow Speed: <output id="webgl-reactor-flow-speed-value">0.0 m/s</output></strong></label>
       <input id="webgl-reactor-flow-speed" type="range" min="0" max="4" step="0.1" value="0" style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;">
       <label for="webgl-reactor-heat-transport"><strong>Universal Heat Transport Multiplier</strong></label>
       <input
@@ -192,52 +162,10 @@ permalink: /projects/webgl-reactor/
       <label for="webgl-reactor-steps-per-frame"><strong>Steps/Frame: <output id="webgl-reactor-steps-per-frame-value">6</output></strong></label>
       <input id="webgl-reactor-steps-per-frame" type="range" min="0" max="100" step="1" value="6" style="display: block; width: 100%; margin: 0.4rem 0 0.5rem;">
       <p style="margin-top: 0.25rem;"><strong>Actual Steps/Frame: <output id="webgl-reactor-actual-steps-per-frame">0</output></strong></p>
-      <p id="webgl-reactor-thermal-output">Thermal power output (40% efficient): 0.00 W</p>
+      <p id="webgl-reactor-thermal-output">Thermal power output (40%): 0.00 W</p>
     </aside>
   </div>
 </div>
-
-<p id="webgl-reactor-help" style="margin-top: 0.75rem;">
-  The plate is 10 m × 10 m and 1 mm thick, with a 200 × 200 material grid. It
-  starts as vacuum; paint concrete, steel, water, air, U235, Cd-113, Pb-208,
-  Pu-239, or Na-23 with a 1–50 cell square brush. Control-rod drawing includes
-  vertical and horizontal movable masks, 40-cell pre-made fuel rods, and 4×4,
-  6×6, or 8×8 drums. Up/Down move the vertical mask and rotate every drum;
-  Left/Right move the horizontal mask. Each pre-made rod gets the next shared
-  ID from 0–9. The number key moves it up or right; its paired letter moves it
-  down or left. Space returns movable rods and drums to their starting positions.
-  Export TXT or upload a
-  200 × 200 text grid using one character per cell from 0–9, A–Z, then a–z, with
-  the top row first; 0 is vacuum. IDs F–z are reserved and currently simulate as
-  insulating cells with concrete heat capacity. Concrete, steel, U235, LEU, HALEU,
-  Cd-113, Pb-208, and Pu-239 are static; water, air, and Na-23 use fixed through-flow
-  cooling at the selected speed, with no in-plane heat shifting. Their thermal
-  conductivities are four times the supplied base values. LEU and HALEU use pure
-  U235's thermal properties. The universal heat transport multiplier scales
-  conduction, boundary heat loss, and through-flow cooling. The Universal
-  Cross-Section Multiplier defaults to 0.04 and scales every material cross section
-  before interaction probabilities are calculated. Steps/Frame sets the
-  number of physics steps per display frame, from 0 to 100.
-  The Neutrons/sec control defaults to 0 and accumulates its rate between spawn
-  checks, which run every fourth physics step and choose random cells containing
-  U235, LEU, HALEU, or Pu-239. Externally spawned neutron energies remain uniform from 1 eV to
-  10 MeV. Fission neutron counts use unbiased rounding of the supplied mean; fission
-  neutron energies are sampled from a precomputed positive distribution. Fission
-  adds a one-step heat impulse scaled so U235, LEU, or HALEU fission produces
-  1,000 W, double the former reference impulse; Pu-239 heat scales with its 210 MeV
-  release. Captures and other
-  non-fission interactions add no heat. The compact total-cross-section table uses
-  a 2% adaptive error target and logarithmic hash lookup. Neutrons are not drawn.
-  The simulation View slider defaults to Thermal; Fission events shows the
-  material-color drawing view with red points for fissions in the last rendered
-  frame. Event locations are collected only in that view, with at most the first
-  2,048 fissions per frame shown. Exported/imported material grids preserve all material IDs. New fluid
-  entering the grid is 300 K; heat leaving the outlet is shown as thermal power
-  at 40% efficiency. Static edge materials exchange heat with 300 K surroundings.
-  Steps/Frame controls neutron flight resolution as well as heat updates. Use
-  the Play/Pause button for simulation playback; Space resets movable rods and
-  drums to their starting positions.
-</p>
 
 <script src="{{ '/assets/js/webgl-reactor.js' | relative_url | bust_file_cache }}" defer></script>
 
