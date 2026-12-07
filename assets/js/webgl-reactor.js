@@ -185,6 +185,9 @@
   const neutronInfo = document.getElementById("webgl-reactor-neutron-info");
   const simulationViewInput = document.getElementById("webgl-reactor-view");
   const simulationViewValue = document.getElementById("webgl-reactor-view-value");
+  const materialViewOptions = document.getElementById("webgl-reactor-material-view-options");
+  const showFissionEventsInput = document.getElementById("webgl-reactor-show-fission-events");
+  const showNeutronLocationsInput = document.getElementById("webgl-reactor-show-neutron-locations");
   const boundaryDeletedAverage = document.getElementById("webgl-reactor-boundary-deleted-average");
   const flowSpeedInput = document.getElementById("webgl-reactor-flow-speed");
   const flowSpeedValue = document.getElementById("webgl-reactor-flow-speed-value");
@@ -218,6 +221,9 @@
     !neutronInfo ||
     !simulationViewInput ||
     !simulationViewValue ||
+    !materialViewOptions ||
+    !showFissionEventsInput ||
+    !showNeutronLocationsInput ||
     !boundaryDeletedAverage ||
     !flowSpeedInput ||
     !flowSpeedValue ||
@@ -261,6 +267,8 @@
     resetButton.disabled = true;
     editButton.disabled = true;
     neutronRateInput.disabled = true;
+    showFissionEventsInput.disabled = true;
+    showNeutronLocationsInput.disabled = true;
     simulationViewInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
@@ -278,6 +286,8 @@
     resetButton.disabled = true;
     editButton.disabled = true;
     neutronRateInput.disabled = true;
+    showFissionEventsInput.disabled = true;
+    showNeutronLocationsInput.disabled = true;
     simulationViewInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
@@ -519,11 +529,12 @@ void main() {
 
   const fissionPointFragmentSource = `#version 300 es
 precision highp float;
+uniform vec3 u_pointColor;
 out vec4 color;
 void main() {
   vec2 offset = gl_PointCoord - vec2(0.5);
   if (dot(offset, offset) > 0.25) discard;
-  color = vec4(1.0, 0.0, 0.0, 1.0);
+  color = vec4(u_pointColor, 1.0);
 }`;
 
   const averageSource = `#version 300 es
@@ -869,7 +880,7 @@ void main() {
     fissionPointBuffer = gl.createBuffer();
     gl.bindVertexArray(fissionPointVao);
     gl.bindBuffer(gl.ARRAY_BUFFER, fissionPointBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, fissionEventPositions.byteLength, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, neutronPositions.byteLength, gl.DYNAMIC_DRAW);
     const fissionPositionAttribute = gl.getAttribLocation(fissionPointProgram, "a_position");
     gl.enableVertexAttribArray(fissionPositionAttribute);
     gl.vertexAttribPointer(fissionPositionAttribute, 2, gl.FLOAT, false, 0, 0);
@@ -883,6 +894,8 @@ void main() {
     resetButton.disabled = true;
     editButton.disabled = true;
     neutronRateInput.disabled = true;
+    showFissionEventsInput.disabled = true;
+    showNeutronLocationsInput.disabled = true;
     simulationViewInput.disabled = true;
     flowSpeedInput.disabled = true;
     heatTransportInput.disabled = true;
@@ -914,6 +927,10 @@ void main() {
     canvasSize: gl.getUniformLocation(displayProgram, "u_canvasSize"),
     gridSize: gl.getUniformLocation(displayProgram, "u_gridSize"),
     cellEdge: gl.getUniformLocation(displayProgram, "u_cellEdge"),
+  };
+
+  const fissionPointUniforms = {
+    color: gl.getUniformLocation(fissionPointProgram, "u_pointColor"),
   };
 
   const averageUniforms = {
@@ -1349,7 +1366,7 @@ void main() {
 
     if (reactionRoll < fissionProbability) {
       delayGroup[cellIndex] += DELAY_GROUP_FISSION_INCREMENT;
-      if (activeSimulationView === 1 &&
+      if (activeSimulationView === 1 && showFissionEventsInput.checked &&
           fissionEventCount < MAX_FISSION_EVENTS_PER_FRAME) {
         const pointOffset = fissionEventCount * 2;
         fissionEventPositions[pointOffset] = x;
@@ -1659,6 +1676,14 @@ void main() {
     }
   }
 
+  function drawPointArray(positions, count, color) {
+    if (count <= 0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, fissionPointBuffer);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions, 0, count * 2);
+    gl.uniform3f(fissionPointUniforms.color, color[0], color[1], color[2]);
+    gl.drawArrays(gl.POINTS, 0, count);
+  }
+
   function drawCanvas() {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(displayProgram);
@@ -1680,12 +1705,16 @@ void main() {
     gl.uniform1i(displayUniforms.viewMaterials, showMaterials ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    if (phase === "simulating" && activeSimulationView === 1 && fissionEventCount > 0) {
+    if (phase === "simulating" && activeSimulationView === 1 &&
+        (fissionEventCount > 0 || showNeutronLocationsInput.checked)) {
       gl.useProgram(fissionPointProgram);
       gl.bindVertexArray(fissionPointVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, fissionPointBuffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, fissionEventPositions, 0, fissionEventCount * 2);
-      gl.drawArrays(gl.POINTS, 0, fissionEventCount);
+      if (showFissionEventsInput.checked) {
+        drawPointArray(fissionEventPositions, fissionEventCount, [1.0, 0.0, 0.0]);
+      }
+      if (showNeutronLocationsInput.checked) {
+        drawPointArray(neutronPositions, neutronCount, [0.35, 0.78, 1.0]);
+      }
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
     }
@@ -2144,6 +2173,14 @@ void main() {
     const viewName = activeSimulationView === 1 ? "Fission events" : "Thermal";
     simulationViewValue.textContent = viewName;
     simulationViewInput.setAttribute("aria-valuetext", viewName);
+    materialViewOptions.hidden = activeSimulationView !== 1;
+    render();
+  });
+
+  showFissionEventsInput.addEventListener("change", () => {
+    render();
+  });
+  showNeutronLocationsInput.addEventListener("change", () => {
     render();
   });
 
@@ -2281,6 +2318,7 @@ void main() {
     simulateButton.disabled = true;
   });
   flowSpeedValue.textContent = `${Number(flowSpeedInput.value).toFixed(1)} m/s`;
+  materialViewOptions.hidden = activeSimulationView !== 1;
   stepsPerFrameValue.textContent = stepsPerFrameInput.value;
   setBrushSize(brushInput.value);
   drawCanvas();

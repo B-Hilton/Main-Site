@@ -115,6 +115,10 @@ permalink: /projects/webgl-reactor/
         aria-valuetext="Thermal"
         style="display: block; width: 100%; margin: 0.4rem 0 0.75rem;"
       >
+      <div id="webgl-reactor-material-view-options" hidden style="margin: 0.25rem 0 0.75rem;">
+        <label style="display: block;"><input id="webgl-reactor-show-fission-events" type="checkbox" checked> Material View</label>
+        <label style="display: block;"><input id="webgl-reactor-show-neutron-locations" type="checkbox"> Neutron Locations</label>
+      </div>
       <label for="webgl-reactor-neutron-rate"><strong>Neutrons/sec</strong></label>
       <input
         id="webgl-reactor-neutron-rate"
