@@ -473,7 +473,7 @@ ninja.data = [{
               window.location.href = "/projects/webgl-reactor/";
             },},{id: "projects-promptly-вэб-сургалтын-цөмийн-реакторын-симуляци",
           title: 'Promptly: Вэб сургалтын цөмийн реакторын симуляци',
-          description: "Бийрээр материал сонгон зурдаг 2D WebGL дулааны симуляци.",
+          description: "2D WebGL цөмийн реакторын симуляци.",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/webgl-reactor/";
             },},{
