@@ -634,7 +634,7 @@ void main() {
   const controlDrums = [];
   const controlFuelRods = [];
   const composedMaterialIds = new Uint8Array(gridSize * gridSize);
-  const CONTROL_ROD_REPEAT_INTERVAL_MS = 200;
+  const CONTROL_ROD_REPEAT_INTERVAL_MS = 60;
   const CONTROL_ROD_DIRECTIONS = [[0, 1], [1, 0]];
   const CONTROL_FUEL_ROD_KEYS = [
     ["Digit1", "KeyQ"], ["Digit2", "KeyW"], ["Digit3", "KeyE"],
@@ -1037,8 +1037,9 @@ void main() {
       for (let cellOffset = 0; cellOffset < CONTROL_FUEL_ROD_LENGTH; cellOffset++) {
         const gridX = rod.initialX + rod.offsetX +
           (rod.orientation === "horizontal" ? cellOffset : 0);
-        const gridY = rod.initialY + rod.offsetY -
+        const initialGridY = rod.initialY + rod.offsetY -
           (rod.orientation === "vertical" ? cellOffset : 0);
+        const gridY = gridSize - 1 - initialGridY;
         if (gridX < 0 || gridX >= gridSize || gridY < 0 || gridY >= gridSize) continue;
         composedMaterialIds[gridY * gridSize + gridX] = rod.materialId;
       }
@@ -1827,8 +1828,8 @@ void main() {
       : decodeMaterialId(character);
     const rowsPerGrid = gridSize;
     const gridCount = rows.length / rowsPerGrid;
-    if (!Number.isInteger(gridCount) || ![1, 3, 5].includes(gridCount)) {
-      throw new Error(`Expected 1 base grid, 1 base grid plus 2 directional masks, or 1 base grid plus 4 legacy masks; found ${rows.length} grid rows.`);
+    if (!Number.isInteger(gridCount) || ![1, 3].includes(gridCount)) {
+      throw new Error(`Expected 1 base grid or 1 base grid plus 2 directional masks; found ${rows.length} grid rows.`);
     }
 
     const importedBase = new Uint8Array(gridSize * gridSize);
@@ -1839,16 +1840,9 @@ void main() {
       }
       const gridNumber = Math.floor(row / rowsPerGrid);
       const rowWithinGrid = row % rowsPerGrid;
-      let targetGrid = null;
-      if (gridNumber === 0) {
-        targetGrid = importedBase;
-      } else if (gridCount === 5) {
-        if (gridNumber === 1) targetGrid = importedMasks[0];
-        if (gridNumber === 3) targetGrid = importedMasks[1];
-      } else {
-        targetGrid = importedMasks[gridNumber - 1];
-      }
-      if (!targetGrid) continue;
+      const targetGrid = gridNumber === 0
+        ? importedBase
+        : importedMasks[gridNumber - 1];
       const y = gridSize - rowWithinGrid - 1;
       for (let x = 0; x < gridSize; x++) {
         const character = rows[row][x];
