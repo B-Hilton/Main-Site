@@ -2,6 +2,7 @@
   const root = document.getElementById("air-property-converter");
   if (!root) return;
 
+  const isMongolian = document.documentElement.lang === "mn";
   const englishToggle = document.getElementById("air-english-units");
   const status = document.getElementById("air-converter-status");
   const properties = ["T", "h", "u", "s0", "s_plus"];
@@ -49,6 +50,11 @@
   let englishRows = [];
   let english = false;
 
+  function tableName(system) {
+    if (isMongolian) return system === "english" ? "англи нэгжийн" : "SI нэгжийн";
+    return system === "english" ? "English" : "metric";
+  }
+
   function parseCsv(text, system) {
     const lines = text.trim().split(/\r?\n/);
     const headers = lines.shift().replace(/^\uFEFF/, "").split(",").map((v) => v.trim());
@@ -57,7 +63,9 @@
     properties.forEach((property) => {
       indexes[property] = headers.indexOf(columns[system][property]);
       if (indexes[property] < 0) {
-        throw new Error("A required column is missing from the " + system + " table.");
+        throw new Error(isMongolian
+          ? "Шаардлагатай багана " + tableName(system) + " хүснэгтэд алга."
+          : "A required column is missing from the " + system + " table.");
       }
     });
 
@@ -82,10 +90,11 @@
   function interpolate(rows, property, target) {
     const values = rows.map((row) => row[property]);
     if (target < values[0] || target > values[values.length - 1]) {
-      throw new Error(
-        "Enter a value between " + format(values[0]) + " and " +
-        format(values[values.length - 1]) + " for this property."
-      );
+      throw new Error(isMongolian
+        ? "Энэ шинжийн утгыг " + format(values[0]) + "–" +
+          format(values[values.length - 1]) + " хооронд оруулна уу."
+        : "Enter a value between " + format(values[0]) + " and " +
+          format(values[values.length - 1]) + " for this property.");
     }
 
     const upper = values.findIndex((value) => value >= target);
@@ -125,14 +134,16 @@
     inputs[property].addEventListener("input", () => {
       const text = inputs[property].value.trim();
       if (text === "" || !Number.isFinite(Number(text))) {
-        status.textContent = "Enter a numeric value.";
+        status.textContent = isMongolian ? "Тоон утга оруулна уу." : "Enter a numeric value.";
         return;
       }
       try {
         const row = interpolate(activeRows(), property, Number(text));
         showRow(row);
-        status.textContent = "Interpolated from the " +
-          (english ? "English" : "metric") + " table.";
+        status.textContent = isMongolian
+          ? "Агаарын шинж чанарын " + tableName(english ? "english" : "metric") + " хүснэгтээс интерполяцаар тооцов."
+          : "Interpolated from the " +
+            (english ? "English" : "metric") + " table.";
       } catch (error) {
         status.textContent = error.message;
       }
@@ -146,7 +157,9 @@
     const temperature = Number(inputs.T.value);
     if (!Number.isFinite(temperature)) {
       englishToggle.checked = previousSystem;
-      status.textContent = "Enter a valid temperature before changing units.";
+      status.textContent = isMongolian
+        ? "Нэгжийг солихын өмнө температурыг зөв оруулна уу."
+        : "Enter a valid temperature before changing units.";
       return;
     }
 
@@ -161,8 +174,10 @@
       english = nextSystem;
       showUnits();
       showRow(row);
-      status.textContent = "Converted to " +
-        (english ? "English" : "metric") + " units.";
+      status.textContent = isMongolian
+        ? (english ? "Англи" : "Метрийн") + " нэгж рүү хөрвүүллээ."
+        : "Converted to " +
+          (english ? "English" : "metric") + " units.";
     } catch (error) {
       englishToggle.checked = previousSystem;
       status.textContent = error.message;
@@ -176,19 +191,25 @@
         fetch(root.dataset.englishUrl),
       ]);
       if (responses.some((response) => !response.ok)) {
-        throw new Error("Could not load the air-property tables.");
+        throw new Error(isMongolian
+          ? "Агаарын шинж чанарын хүснэгтүүдийг ачаалж чадсангүй."
+          : "Could not load the air-property tables.");
       }
 
       const texts = await Promise.all(responses.map((response) => response.text()));
       metricRows = parseCsv(texts[0], "metric");
       englishRows = parseCsv(texts[1], "english");
       if (!metricRows.length || !englishRows.length) {
-        throw new Error("The air-property tables contain no usable rows.");
+        throw new Error(isMongolian
+          ? "Агаарын шинж чанарын хүснэгтэд ашиглах өгөгдөл алга."
+          : "The air-property tables contain no usable rows.");
       }
 
       showUnits();
       showRow(interpolate(metricRows, "T", Number(inputs.T.value)));
-      status.textContent = "Ready. Edit any field to interpolate the row.";
+      status.textContent = isMongolian
+        ? "Бэлэн. Аль ч талбарыг өөрчилж, бүх утгыг интерполяцаар тооцно."
+        : "Ready. Edit any field to interpolate the row.";
     } catch (error) {
       status.textContent = error.message;
     }
