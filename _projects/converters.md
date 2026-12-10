@@ -5,6 +5,7 @@ description: Interactive converters that I find useful
 importance: 1
 category: other
 permalink: /projects/converters/
+translation_url: /mn/projects/converters/
 ---
 
 Enter a value in any field to linearly interpolate the complete row from the air-property table. Changing units converts every displayed value.

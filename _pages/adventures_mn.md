@@ -34,3 +34,39 @@ translation_url: /adventures/
         {% include figure.liquid path="assets/img/mongolia_img/shine_jiliin_nar.jpeg" title="A new year sunrise" class="img-fluid rounded z-depth-1" %}
     </div>
 </div>
+
+<div class="row">
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/moose_alpine_lake.webp" alt="Уулын нуурын эрэгт зогсож буй хандгай" class="img-fluid rounded z-depth-1" %}
+    </div>
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/horses_crossing_stream.webp" alt="Гол гаталж буй адуун сүрэг" class="img-fluid rounded z-depth-1" %}
+    </div>
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/mountain_meadow.webp" alt="Ногоон хөндийн дээрх хадат уулс" class="img-fluid rounded z-depth-1" %}
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/forest_hiker.webp" alt="Ойн дунд зогсож буй явган аялагч" class="img-fluid rounded z-depth-1" %}
+    </div>
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/misty_boardwalk.webp" alt="Манантай ой дундуурх модон зам" class="img-fluid rounded z-depth-1" %}
+    </div>
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/night_walk.webp" alt="Харанхуйд гэрэлтэх явган зам" class="img-fluid rounded z-depth-1" %}
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/snowy_ridge.webp" alt="Чулуурхаг энгэрийн дээрх цаст уулын хяр" class="img-fluid rounded z-depth-1" %}
+    </div>
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/red_rock_pine.webp" alt="Улаан хадны завсар ургасан нарс мод" class="img-fluid rounded z-depth-1" %}
+    </div>
+    <div class="col-sm mt-3 mt-md-0">
+        {% include figure.liquid path="assets/img/adventures/mountain_waterfall.webp" alt="Хадат уулын нуга дахь хүрхрээ" class="img-fluid rounded z-depth-1" %}
+    </div>
+</div>
