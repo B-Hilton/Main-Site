@@ -461,6 +461,11 @@ ninja.data = [{
           description: "Interactive converters that I find useful",
           section: "Projects",handler: () => {
               window.location.href = "/projects/converters/";
+            },},{id: "projects-хөрвүүлэгч-хэрэгслүүд",
+          title: 'Хөрвүүлэгч хэрэгслүүд',
+          description: "Агаарын шинж чанарыг нэгж хооронд хөрвүүлэх интерактив хэрэгсэл.",
+          section: "Projects",handler: () => {
+              window.location.href = "/mn/projects/converters/";
             },},{id: "projects-research-at-byu-with-hiyer",
           title: 'Research at BYU with HIYER',
           description: "Thermophysical measurements of fuel-cladding materials through the HIYER research program",
