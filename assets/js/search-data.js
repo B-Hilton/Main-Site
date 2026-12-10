@@ -456,6 +456,11 @@ ninja.data = [{
           description: "Жижиг хэмжээний STEM төсөл, туршлагуудын цуглуулга",
           section: "Projects",handler: () => {
               window.location.href = "/mn/projects/5_project/";
+            },},{id: "projects-converters",
+          title: 'Converters',
+          description: "Interactive converters that I find useful",
+          section: "Projects",handler: () => {
+              window.location.href = "/projects/converters/";
             },},{id: "projects-research-at-byu-with-hiyer",
           title: 'Research at BYU with HIYER',
           description: "Thermophysical measurements of fuel-cladding materials through the HIYER research program",
